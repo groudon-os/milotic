@@ -327,6 +327,36 @@ export const EVENT_CLOSE_REQUESTED: u32 = 6
 export const EVENT_TOGGLE_MAXIMIZE: u32 = 7
 export const EVENT_BEGIN_MOVE: u32      = 8
 export const EVENT_BEGIN_RESIZE: u32    = 9
+export const EVENT_DOUBLE_CLICK: u32    = 10
+export const EVENT_CONTEXT_MENU: u32    = 11
+export const EVENT_MENU_ITEM: u32       = 12
+export const EVENT_DIALOG_CONFIRM: u32  = 13
+export const EVENT_MINIMIZE_REQ: u32    = 14
+export const EVENT_CLIPBOARD_COPY: u32  = 15
+export const EVENT_CLIPBOARD_PASTE: u32 = 16
+export const EVENT_KEY_ACCEL: u32       = 17
+
+// Active pointer drag modes
+export const DRAG_NONE: u8      = 0
+export const DRAG_SPLIT: u8     = 1
+export const DRAG_SCROLLBAR: u8 = 2
+
+// Overlay menu item kinds & flags
+export const MAX_MENU_ITEMS: u32       = 16
+export const MENU_ITEM_NORMAL: u8      = 0
+export const MENU_ITEM_SEPARATOR: u8   = 1
+export const MENU_ITEM_HEADER_MAX: u8  = 2
+export const MENU_ITEM_HEADER_MIN: u8  = 3
+export const MENU_ITEM_HEADER_CLOSE: u8 = 4
+
+export const MENU_FLAG_DISABLED: u8    = 0x01
+export const MENU_FLAG_DESTRUCTIVE: u8 = 0x02
+
+// Handler slot selectors for set_handler
+export const HANDLER_PRIMARY: u32  = 0
+export const HANDLER_SECONDARY: u32 = 1
+export const HANDLER_DBLCLICK: u32 = 2
+export const HANDLER_CONTEXT: u32  = 3
 
 // HeaderBar synthetic CSD chrome tracking ids
 export const CHROME_NONE: u8     = 0
@@ -477,6 +507,11 @@ export struct Node
     group:         Span
     on_primary:    Span
     on_secondary:  Span
+    on_dblclick:   Span
+    on_context:    Span
+    tooltip:       Span
+    caret_pos:     u32
+    sel_anchor:    i32
     min_val:       i32
     max_val:       i32
     step_val:      i32
@@ -583,35 +618,131 @@ export struct PaintContext
     vector_len:  u64
 end
 
+export struct MenuItem
+    kind:         u8
+    disabled:     u8
+    destructive:  u8
+    label_len:    u8
+    icon_len:     u8
+    shortcut_len: u8
+    cb_len:       u8
+    _pad0:        u8
+    label:        [40]u8
+    icon:         [32]u8
+    shortcut:     [16]u8
+    callback:     [48]u8
+end
+const assert(sizeof(MenuItem) == 144)
+
+export struct MenuItemSpec
+    kind:         u8
+    flags:        u8
+    _pad0:        u16
+    _pad1:        u32
+    label_ptr:    *const u8
+    label_len:    u64
+    icon_ptr:     *const u8
+    icon_len:     u64
+    shortcut_ptr: *const u8
+    shortcut_len: u64
+    cb_ptr:       *const u8
+    cb_len:       u64
+end
+
+export struct OverlayMenu
+    visible:    u8
+    hovered:    i8
+    pressed:    i8
+    item_count: u8
+    box_pt:     Rect
+    items:      [16]MenuItem
+end
+
+export struct OverlayDialog
+    visible:         u8
+    destructive:     u8
+    hovered_btn:     u8
+    pressed_btn:     u8
+    title_len:       u8
+    body_len:        u8
+    icon_len:        u8
+    cancel_len:      u8
+    confirm_len:     u8
+    cb_len:          u8
+    _pad0:           u16
+    box_pt:          Rect
+    cancel_rect_pt:  Rect
+    confirm_rect_pt: Rect
+    title:           [64]u8
+    body:            [192]u8
+    icon:            [40]u8
+    cancel_label:    [24]u8
+    confirm_label:   [24]u8
+    confirm_cb:      [48]u8
+end
+
+export struct DialogSpec
+    title_ptr:   *const u8
+    title_len:   u64
+    body_ptr:    *const u8
+    body_len:    u64
+    icon_ptr:    *const u8
+    icon_len:    u64
+    cancel_ptr:  *const u8
+    cancel_len:  u64
+    confirm_ptr: *const u8
+    confirm_len: u64
+    cb_ptr:      *const u8
+    cb_len:      u64
+    destructive: u32
+    _pad0:       u32
+end
+
 export struct Tree
-    nodes:          *Node
-    node_cap:       u32
-    node_count:     u32
-    strings:        *u8
-    str_cap:        u32
-    str_used:       u32
-    root:           i32
-    hovered_id:     i32
-    pressed_id:     i32
-    focused_id:     i32
-    header_id:      i32
-    theme:          u32
-    accent:         u32
-    scale_q16:      u32
-    viewport_w:     i32
-    viewport_h:     i32
-    backdrop:       u32
-    maximized:      u32
-    chrome_hover:   u8
-    chrome_press:   u8
-    chrome_inside:  u8
-    _pad0:          u8
-    close_rect_pt:  Rect
-    max_rect_pt:    Rect
-    dirty_full:     u32
-    dirty_count:    u32
-    dirty_rects:    [16]Rect
-    last_event:     UiEvent
+    nodes:           *Node
+    node_cap:        u32
+    node_count:      u32
+    strings:         *u8
+    str_cap:         u32
+    str_used:        u32
+    root:            i32
+    hovered_id:      i32
+    pressed_id:      i32
+    focused_id:      i32
+    header_id:       i32
+    free_head:       i32
+    tooltip_node_id: i32
+    drag_node_id:    i32
+    drag_offset:     i32
+    last_click_node: i32
+    last_click_x:    i32
+    last_click_y:    i32
+    pointer_x_pt:    i32
+    pointer_y_pt:    i32
+    theme:           u32
+    accent:          u32
+    scale_q16:       u32
+    viewport_w:      i32
+    viewport_h:      i32
+    backdrop:        u32
+    maximized:       u32
+    chrome_hover:    u8
+    chrome_press:    u8
+    chrome_inside:   u8
+    active_cursor:   u8
+    drag_mode:       u8
+    need_relayout:   u8
+    _pad0:           u16
+    last_click_ms:   u64
+    clip_span:       Span
+    close_rect_pt:   Rect
+    max_rect_pt:     Rect
+    dirty_full:      u32
+    dirty_count:     u32
+    dirty_rects:     [16]Rect
+    last_event:      UiEvent
+    menu:            OverlayMenu
+    dialog:          OverlayDialog
 end
 
 // ============================================================================
@@ -819,6 +950,15 @@ _gfx_vec_render:
         tree.pressed_id = -1
         tree.focused_id = -1
         tree.header_id = -1
+        tree.free_head = -1
+        tree.tooltip_node_id = -1
+        tree.drag_node_id = -1
+        tree.drag_offset = 0
+        tree.last_click_node = -1
+        tree.last_click_x = 0
+        tree.last_click_y = 0
+        tree.pointer_x_pt = 0
+        tree.pointer_y_pt = 0
         tree.theme = color.THEME_LIGHT as u32
         tree.accent = color.ACCENT_BLUE as u32
         tree.scale_q16 = math.SCALE_ONE as u32
@@ -829,6 +969,13 @@ _gfx_vec_render:
         tree.chrome_hover = CHROME_NONE
         tree.chrome_press = CHROME_NONE
         tree.chrome_inside = 0
+        tree.active_cursor = CURSOR_DEFAULT
+        tree.drag_mode = DRAG_NONE
+        tree.need_relayout = 0
+        tree._pad0 = 0
+        tree.last_click_ms = 0
+        tree.clip_span.off = 0
+        tree.clip_span.len = 0
         tree.close_rect_pt.x = 0
         tree.close_rect_pt.y = 0
         tree.close_rect_pt.w = 0
@@ -845,6 +992,14 @@ _gfx_vec_render:
         tree.last_event.aux = 0
         tree.last_event.handler.off = 0
         tree.last_event.handler.len = 0
+        tree.menu.visible = 0
+        tree.menu.hovered = -1
+        tree.menu.pressed = -1
+        tree.menu.item_count = 0
+        tree.dialog.visible = 0
+        tree.dialog.destructive = 0
+        tree.dialog.hovered_btn = 0
+        tree.dialog.pressed_btn = 0
         return OK
     end
 
@@ -1077,12 +1232,29 @@ _gfx_vec_render:
     // Runtime Dynamic Tree Operations (for Hydro & Kahlua applications)
     // ========================================================================
 
-    export function add_node(tree: *Tree, parent_id: i32, tag: Tag): i32
-        if tree.node_count >= tree.node_cap then
-            return -1
+    function span_max_end(cur_max: u32, s: *const Span): u32
+        if s.len == 0 then
+            return cur_max
         end
-        local id: i32 = tree.node_count as i32
-        tree.node_count += 1
+        local e: u32 = s.off + s.len
+        if e > cur_max then
+            return e
+        end
+        return cur_max
+    end
+
+    export function add_node(tree: *Tree, parent_id: i32, tag: Tag): i32
+        local id: i32 = -1
+        if tree.free_head >= 0 and (tree.free_head as u32) < tree.node_count then
+            id = tree.free_head
+            tree.free_head = node_ptr(tree, id).next_sibling
+        else
+            if tree.node_count >= tree.node_cap then
+                return -1
+            end
+            id = tree.node_count as i32
+            tree.node_count += 1
+        end
         local n: *Node = node_ptr(tree, id)
         n.parent = parent_id
         n.first_child = -1
@@ -1119,6 +1291,14 @@ _gfx_vec_render:
         n.on_primary.len = 0
         n.on_secondary.off = 0
         n.on_secondary.len = 0
+        n.on_dblclick.off = 0
+        n.on_dblclick.len = 0
+        n.on_context.off = 0
+        n.on_context.len = 0
+        n.tooltip.off = 0
+        n.tooltip.len = 0
+        n.caret_pos = 0
+        n.sel_anchor = -1
         n.min_val = 0
         n.max_val = 100
         n.step_val = 1
@@ -1173,22 +1353,84 @@ _gfx_vec_render:
         return id
     end
 
+    // Remove and recycle all descendant nodes into tree.free_head (O(1) extra stack, zero leaks)
     export function clear_children(tree: *Tree, node_id: i32)
         if node_id < 0 or (node_id as u32) >= tree.node_count then
             return
         end
         local n: *Node = node_ptr(tree, node_id)
-        local c: i32 = n.first_child
-        while c >= 0 do
-            local ch: *Node = node_ptr(tree, c)
-            local nxt: i32 = ch.next_sibling
-            ch.parent = -1
-            ch.prev_sibling = -1
-            ch.next_sibling = -1
-            c = nxt
-        end
+        local q_head: i32 = n.first_child
+        local q_tail: i32 = n.last_child
         n.first_child = -1
         n.last_child = -1
+        if q_head < 0 then
+            return
+        end
+
+        while q_head >= 0 do
+            local cur: i32 = q_head
+            local ch: *Node = node_ptr(tree, cur)
+            q_head = ch.next_sibling
+
+            // Splice children of `cur` onto the tail of the recycle queue
+            if ch.first_child >= 0 then
+                if q_head < 0 then
+                    q_head = ch.first_child
+                    q_tail = ch.last_child
+                else
+                    node_ptr(tree, q_tail).next_sibling = ch.first_child
+                    q_tail = ch.last_child
+                end
+            end
+
+            // Scrub dangling interaction references
+            if tree.hovered_id == cur then tree.hovered_id = -1 end
+            if tree.pressed_id == cur then tree.pressed_id = -1 end
+            if tree.focused_id == cur then tree.focused_id = -1 end
+            if tree.tooltip_node_id == cur then tree.tooltip_node_id = -1 end
+            if tree.drag_node_id == cur then
+                tree.drag_node_id = -1
+                tree.drag_mode = DRAG_NONE
+            end
+            if tree.last_click_node == cur then tree.last_click_node = -1 end
+            if tree.header_id == cur then tree.header_id = -1 end
+
+            // Push onto node freelist
+            ch.tag = Tag.None
+            ch.id_hash = 0
+            ch.id.off = 0
+            ch.id.len = 0
+            ch.parent = -2
+            ch.first_child = -1
+            ch.last_child = -1
+            ch.prev_sibling = -1
+            ch.next_sibling = tree.free_head
+            tree.free_head = cur
+        end
+
+        // Reclaim dead tail of the string arena across remaining live nodes
+        local max_end: u32 = 0
+        local cnt: u32 = tree.node_count
+        for i in 0 ..< cnt do
+            local ln: *const Node = node_const(tree, i as i32)
+            if ln.tag ~= Tag.None then
+                max_end = span_max_end(max_end, &ln.id)
+                max_end = span_max_end(max_end, &ln.text)
+                max_end = span_max_end(max_end, &ln.value)
+                max_end = span_max_end(max_end, &ln.placeholder)
+                max_end = span_max_end(max_end, &ln.icon_name)
+                max_end = span_max_end(max_end, &ln.group)
+                max_end = span_max_end(max_end, &ln.on_primary)
+                max_end = span_max_end(max_end, &ln.on_secondary)
+                max_end = span_max_end(max_end, &ln.on_dblclick)
+                max_end = span_max_end(max_end, &ln.on_context)
+                max_end = span_max_end(max_end, &ln.tooltip)
+            end
+        end
+        if max_end < tree.str_used then
+            tree.str_used = max_end
+        end
+
         tree.dirty_full = 1
     end
 
@@ -1200,13 +1442,34 @@ _gfx_vec_render:
         local cnt: u32 = tree.node_count
         for i in 0 ..< cnt do
             local n: *const Node = node_const(tree, i as i32)
-            if n.id_hash == target_hash and n.id.len == (id_len as u32) then
+            if n.tag ~= Tag.None and n.id_hash == target_hash and n.id.len == (id_len as u32) then
                 if span_equal(tree, &n.id, id_ptr, id_len) then
                     return i as i32
                 end
             end
         end
         return -1
+    end
+
+    export function set_id(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return ERR_NOT_FOUND
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        if len == 0 then
+            n.id.off = 0
+            n.id.len = 0
+            n.id_hash = 0
+            return OK
+        end
+        local off, ok = arena_push_str(tree, ptr, len)
+        if not ok then
+            return ERR_OUT_OF_STRINGS
+        end
+        n.id.off = off
+        n.id.len = len as u32
+        n.id_hash = hash_bytes(ptr, len)
+        return OK
     end
 
     export function set_text(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
@@ -1235,8 +1498,299 @@ _gfx_vec_render:
         local n: *Node = node_ptr(tree, node_id)
         n.value.off = off
         n.value.len = len as u32
+        if n.caret_pos > n.value.len then
+            n.caret_pos = n.value.len
+        end
+        n.sel_anchor = -1
         mark_dirty(tree, node_id)
         return OK
+    end
+
+    export function set_icon(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return ERR_NOT_FOUND
+        end
+        local off, ok = arena_push_str(tree, ptr, len)
+        if not ok then
+            return ERR_OUT_OF_STRINGS
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        n.icon_name.off = off
+        n.icon_name.len = len as u32
+        mark_dirty(tree, node_id)
+        return OK
+    end
+
+    export function set_icon_size(tree: *Tree, node_id: i32, sz: u16)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        if sz > 0 and sz <= 256 then
+            node_ptr(tree, node_id).icon_size = sz
+            mark_dirty(tree, node_id)
+        end
+    end
+
+    export function set_disabled(tree: *Tree, node_id: i32, disabled: u32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        if disabled ~= 0 then
+            n.state_flags |= STATE_DISABLED
+            n.state_flags &= (~(STATE_HOVER | STATE_ACTIVE))
+            if tree.hovered_id == node_id then tree.hovered_id = -1 end
+            if tree.pressed_id == node_id then tree.pressed_id = -1 end
+        else
+            n.state_flags &= (~STATE_DISABLED)
+        end
+        mark_dirty(tree, node_id)
+    end
+
+    export function set_tooltip(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return ERR_NOT_FOUND
+        end
+        local off, ok = arena_push_str(tree, ptr, len)
+        if not ok then
+            return ERR_OUT_OF_STRINGS
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        n.tooltip.off = off
+        n.tooltip.len = len as u32
+        return OK
+    end
+
+    export function set_placeholder(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return ERR_NOT_FOUND
+        end
+        local off, ok = arena_push_str(tree, ptr, len)
+        if not ok then
+            return ERR_OUT_OF_STRINGS
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        n.placeholder.off = off
+        n.placeholder.len = len as u32
+        mark_dirty(tree, node_id)
+        return OK
+    end
+
+    export function set_handler(tree: *Tree, node_id: i32, which: u32, ptr: *const u8, len: u64): u32
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return ERR_NOT_FOUND
+        end
+        local off, ok = arena_push_str(tree, ptr, len)
+        if not ok then
+            return ERR_OUT_OF_STRINGS
+        end
+        local n: *Node = node_ptr(tree, node_id)
+        if which == HANDLER_PRIMARY then
+            n.on_primary.off = off
+            n.on_primary.len = len as u32
+        elseif which == HANDLER_SECONDARY then
+            n.on_secondary.off = off
+            n.on_secondary.len = len as u32
+        elseif which == HANDLER_DBLCLICK then
+            n.on_dblclick.off = off
+            n.on_dblclick.len = len as u32
+        elseif which == HANDLER_CONTEXT then
+            n.on_context.off = off
+            n.on_context.len = len as u32
+        end
+        return OK
+    end
+
+    // ========================================================================
+    // Overlay Menu & MessageDialog Helpers (Zero Node Arena Churn)
+    // ========================================================================
+
+    function copy_clamped(dst: *u8, cap: u64, src: *const u8, len: u64): u8
+        if (src as u64) == 0 or len == 0 then
+            return 0
+        end
+        local n: u64 = len
+        if n > cap then n = cap end
+        for i in 0 ..< n do
+            dst[i] = src[i]
+        end
+        return n as u8
+    end
+
+    export function menu_begin(tree: *Tree, x_pt: i32, y_pt: i32)
+        tree.menu.visible = 0
+        tree.menu.hovered = -1
+        tree.menu.pressed = -1
+        tree.menu.item_count = 0
+        tree.menu.box_pt.x = x_pt
+        tree.menu.box_pt.y = y_pt
+        tree.menu.box_pt.w = 0
+        tree.menu.box_pt.h = 0
+    end
+
+    export function menu_add_item(tree: *Tree, spec: *const MenuItemSpec): bool
+        local idx: u32 = tree.menu.item_count as u32
+        if idx >= MAX_MENU_ITEMS then
+            return false
+        end
+        local it: *MenuItem = &tree.menu.items[idx as u64]
+        it.kind = spec.kind
+        if (spec.flags & MENU_FLAG_DISABLED) ~= 0 then it.disabled = 1 else it.disabled = 0 end
+        if (spec.flags & MENU_FLAG_DESTRUCTIVE) ~= 0 then it.destructive = 1 else it.destructive = 0 end
+        it._pad0 = 0
+        it.label_len = copy_clamped(&it.label[0], 40, spec.label_ptr, spec.label_len)
+        it.icon_len = copy_clamped(&it.icon[0], 32, spec.icon_ptr, spec.icon_len)
+        it.shortcut_len = copy_clamped(&it.shortcut[0], 16, spec.shortcut_ptr, spec.shortcut_len)
+        it.cb_len = copy_clamped(&it.callback[0], 48, spec.cb_ptr, spec.cb_len)
+        tree.menu.item_count = (idx + 1) as u8
+        return true
+    end
+
+    export function menu_finish(tree: *Tree)
+        local cnt: u32 = tree.menu.item_count as u32
+        if cnt == 0 then
+            tree.menu.visible = 0
+            return
+        end
+        local mw: i32 = 188
+        local mh: i32 = 10
+        for i in 0 ..< cnt do
+            local it: *const MenuItem = &tree.menu.items[i as u64]
+            if it.kind == MENU_ITEM_SEPARATOR then
+                mh += 9
+            else
+                mh += 28
+                local est: i32 = 44 + ((it.label_len as i32) * 7)
+                if it.shortcut_len > 0 then
+                    est += 20 + ((it.shortcut_len as i32) * 7)
+                end
+                if est > mw then mw = est end
+            end
+        end
+        if mw > 300 then mw = 300 end
+
+        local vw: i32 = tree.viewport_w
+        local vh: i32 = tree.viewport_h
+        if vw <= 0 then vw = 800 end
+        if vh <= 0 then vh = 540 end
+
+        local mx: i32 = tree.menu.box_pt.x
+        local my: i32 = tree.menu.box_pt.y
+        if mx + mw + 4 > vw then mx = vw - mw - 4 end
+        if my + mh + 4 > vh then my = vh - mh - 4 end
+        if mx < 4 then mx = 4 end
+        if my < 4 then my = 4 end
+
+        tree.menu.box_pt.x = mx
+        tree.menu.box_pt.y = my
+        tree.menu.box_pt.w = mw
+        tree.menu.box_pt.h = mh
+        tree.menu.visible = 1
+        tree.menu.hovered = -1
+        tree.menu.pressed = -1
+        tree.tooltip_node_id = -1
+        tree.dirty_full = 1
+    end
+
+    export function menu_dismiss(tree: *Tree)
+        if tree.menu.visible ~= 0 then
+            tree.menu.visible = 0
+            tree.menu.hovered = -1
+            tree.menu.pressed = -1
+            tree.dirty_full = 1
+        end
+    end
+
+    export function menu_item_rect(tree: *const Tree, idx: i32, out_r: *Rect): bool
+        if idx < 0 or (idx as u32) >= (tree.menu.item_count as u32) then
+            return false
+        end
+        local cy: i32 = tree.menu.box_pt.y + 5
+        for i in 0 ..< (idx as u32) do
+            if tree.menu.items[i as u64].kind == MENU_ITEM_SEPARATOR then
+                cy += 9
+            else
+                cy += 28
+            end
+        end
+        local ih: i32 = 28
+        if tree.menu.items[idx as u64].kind == MENU_ITEM_SEPARATOR then
+            ih = 9
+        end
+        out_r.x = tree.menu.box_pt.x + 4
+        out_r.y = cy
+        out_r.w = tree.menu.box_pt.w - 8
+        out_r.h = ih
+        return true
+    end
+
+    export function dialog_show(tree: *Tree, spec: *const DialogSpec)
+        menu_dismiss(tree)
+        tree.tooltip_node_id = -1
+
+        local d: *OverlayDialog = &tree.dialog
+        d.title_len = copy_clamped(&d.title[0], 64, spec.title_ptr, spec.title_len)
+        d.body_len = copy_clamped(&d.body[0], 192, spec.body_ptr, spec.body_len)
+        d.icon_len = copy_clamped(&d.icon[0], 40, spec.icon_ptr, spec.icon_len)
+        if spec.cancel_len > 0 and (spec.cancel_ptr as u64) ~= 0 then
+            d.cancel_len = copy_clamped(&d.cancel_label[0], 24, spec.cancel_ptr, spec.cancel_len)
+        else
+            d.cancel_len = copy_clamped(&d.cancel_label[0], 24, "Cancel", 6)
+        end
+        if spec.confirm_len > 0 and (spec.confirm_ptr as u64) ~= 0 then
+            d.confirm_len = copy_clamped(&d.confirm_label[0], 24, spec.confirm_ptr, spec.confirm_len)
+        else
+            d.confirm_len = copy_clamped(&d.confirm_label[0], 24, "OK", 2)
+        end
+        d.cb_len = copy_clamped(&d.confirm_cb[0], 48, spec.cb_ptr, spec.cb_len)
+        if spec.destructive ~= 0 then d.destructive = 1 else d.destructive = 0 end
+
+        local vw: i32 = tree.viewport_w
+        local vh: i32 = tree.viewport_h
+        if vw <= 0 then vw = 800 end
+        if vh <= 0 then vh = 540 end
+
+        local dw: i32 = 400
+        if dw > vw - 32 then dw = vw - 32 end
+        if dw < 260 then dw = 260 end
+        local dh: i32 = 168
+        local dx: i32 = (vw - dw) >> 1
+        local dy: i32 = (vh - dh) >> 1
+        if dx < 8 then dx = 8 end
+        if dy < 8 then dy = 8 end
+
+        d.box_pt.x = dx
+        d.box_pt.y = dy
+        d.box_pt.w = dw
+        d.box_pt.h = dh
+
+        local btn_h: i32 = 30
+        local conf_w: i32 = 104
+        local canc_w: i32 = 88
+        local btn_y: i32 = dy + dh - btn_h - 14
+        d.confirm_rect_pt.x = dx + dw - conf_w - 16
+        d.confirm_rect_pt.y = btn_y
+        d.confirm_rect_pt.w = conf_w
+        d.confirm_rect_pt.h = btn_h
+
+        d.cancel_rect_pt.x = d.confirm_rect_pt.x - canc_w - 8
+        d.cancel_rect_pt.y = btn_y
+        d.cancel_rect_pt.w = canc_w
+        d.cancel_rect_pt.h = btn_h
+
+        d.hovered_btn = 0
+        d.pressed_btn = 0
+        d.visible = 1
+        tree.dirty_full = 1
+    end
+
+    export function dialog_dismiss(tree: *Tree)
+        if tree.dialog.visible ~= 0 then
+            tree.dialog.visible = 0
+            tree.dialog.hovered_btn = 0
+            tree.dialog.pressed_btn = 0
+            tree.dirty_full = 1
+        end
     end
 
     export function add_class(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32

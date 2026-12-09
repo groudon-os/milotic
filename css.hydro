@@ -1357,6 +1357,9 @@ region text
             elseif types.bytes_equal(vp, ln, "pointer", 7) then d.flags = types.CURSOR_POINTER as u16
             elseif types.bytes_equal(vp, ln, "text", 4) then d.flags = types.CURSOR_TEXT as u16
             elseif types.bytes_equal(vp, ln, "move", 4) then d.flags = types.CURSOR_MOVE as u16
+            elseif types.bytes_equal(vp, ln, "resize-ns", 9) then d.flags = types.CURSOR_RESIZE_NS as u16
+            elseif types.bytes_equal(vp, ln, "resize-nwse", 11) then d.flags = types.CURSOR_RESIZE_NW as u16
+            elseif types.bytes_equal(vp, ln, "resize-nesw", 11) then d.flags = types.CURSOR_RESIZE_NE as u16
             elseif ln >= 7 and types.bytes_equal(vp, 7, "resize-", 7) then d.flags = types.CURSOR_RESIZE_EW as u16
             else ok = false end
         end
