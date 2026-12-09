@@ -1740,8 +1740,8 @@ region text
             return types.EVENT_NONE
         end
 
-        // 3. Tab focus cycling (Shift+Tab reverses direction)
-        if hid_code == HID_TAB or utf32 == 9 then
+        // 3. Tab focus cycling (Shift+Tab reverses direction; Ctrl+Tab passes through to app tab switcher)
+        if (hid_code == HID_TAB or utf32 == 9) and (modifiers & MOD_CTRL) == 0 then
             local shift: bool = (modifiers & MOD_SHIFT) ~= 0
             cycle_focus(tree, shift)
             return types.EVENT_NONE
