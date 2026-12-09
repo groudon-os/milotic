@@ -48,7 +48,7 @@ region text
         local ppem_q6: u32 = (fs as u32) << 6
         local lm: font.LineMetrics
         local lh: i32 = default_h
-        if types.gfx_line_metrics(fonts, face, ppem_q6, &lm) == 0 then
+        if font.line_metrics(fonts, face, ppem_q6, &lm) == 0 then
             if lm.line_h_px > 0 then
                 lh = lm.line_h_px
             end
@@ -58,16 +58,13 @@ region text
             return 0, lh
         end
 
-        local dp: font.DrawParams
-        dp.face = face
-        dp.ppem_q6 = ppem_q6
-        dp.x_q6 = 0
-        dp.base_y = 0
-        dp.fg_argb = st.color
-        dp.flags = 0
-        dp.cell_w = 0
-        dp._pad = 0
-        local w_q6: i32 = types.gfx_measure_text(fonts, &dp, ptr, len)
+        local dp: font.DrawParams = {
+            face = face,
+            ppem_q6 = ppem_q6,
+            fg_argb = st.color,
+            ..0,
+        }
+        local w_q6: i32 = font.measure_text(fonts, &dp, ptr, len)
         local w_pt: i32 = (w_q6 + 63) >> 6
         if w_pt < 0 then w_pt = 0 end
         return w_pt, lh
@@ -125,7 +122,7 @@ region text
                 end
                 local step: u64 = utf8_char_len(ptr, i, len)
                 local next_i: u64 = i + step
-                local sub_w, _ = measure_text_pt(fonts, st, ((ptr as u64) + line_start) as *const u8, next_i - line_start)
+                local sub_w, _ = measure_text_pt(fonts, st, &ptr[line_start], next_i - line_start)
                 if sub_w > avail_w and i > line_start then
                     if last_space > line_start then
                         best_end = last_space
@@ -196,7 +193,7 @@ region text
         elseif ln.kind == types.LEN_PCT then
             if parent_avail <= 0 then return fallback end
             local num: i64 = (parent_avail as i64) * (ln.val as i64)
-            return types.gfx_div_s64(num + 50, 100) as i32
+            return math.divide_signed_64(num + 50, 100) as i32
         end
         return fallback
     end
@@ -296,7 +293,8 @@ region text
         local content_w: i32 = 0
         local content_h: i32 = 0
 
-        if n.tag == types.Tag.Label then
+        match n.tag
+        when .Label then
             local ptr: *const u8 = types.span_ptr(tree, &n.text)
             local tw, lh = measure_text_pt(fonts, st, ptr, n.text.len as u64)
             content_w = tw
@@ -321,25 +319,25 @@ region text
                 end
             end
 
-        elseif n.tag == types.Tag.Icon then
+        when .Icon then
             local sz: i32 = n.icon_size as i32
             if sz <= 0 then sz = 16 end
             content_w = sz
             content_h = sz
 
-        elseif n.tag == types.Tag.Vector or n.tag == types.Tag.Canvas then
+        when .Vector, .Canvas then
             content_w = n.attr_w
             content_h = n.attr_h
             if content_w <= 0 then content_w = 32 end
             if content_h <= 0 then content_h = 32 end
 
-        elseif n.tag == types.Tag.Switch then
+        when .Switch then
             content_w = 40
             content_h = 22
             inset_x = 0
             inset_y = 0
 
-        elseif n.tag == types.Tag.CheckBox or n.tag == types.Tag.RadioButton then
+        when .CheckBox, .RadioButton then
             local ptr: *const u8 = types.span_ptr(tree, &n.text)
             local tw, lh = measure_text_pt(fonts, st, ptr, n.text.len as u64)
             content_w = 18
@@ -348,7 +346,7 @@ region text
             end
             content_h = i32_max(18, lh)
 
-        elseif n.tag == types.Tag.Button or n.tag == types.Tag.BackButton then
+        when .Button, .BackButton then
             if n.first_child >= 0 then
                 // Container-style button (e.g. <icon/> + <label/>)
                 local c: i32 = n.first_child
@@ -380,13 +378,13 @@ region text
                 end
             end
 
-        elseif n.tag == types.Tag.ModeButtons then
+        when .ModeButtons then
             local cnt: i32 = mode_buttons_count(tree, node_id)
             local seg_w: i32 = 0
             local max_lh: i32 = 18
             for k in 0 ..< cnt do
                 local off, slen = mode_buttons_item(tree, node_id, k)
-                local sptr: *const u8 = ((tree.strings as u64) + (off as u64)) as *const u8
+                local sptr: *const u8 = &tree.strings[off as u64]
                 if slen > 5 and types.bytes_equal(sptr, 5, "icon:", 5) then
                     seg_w = i32_max(seg_w, 32)
                     max_lh = i32_max(max_lh, 16)
@@ -399,24 +397,24 @@ region text
             content_w = seg_w * cnt
             content_h = i32_max(26, max_lh + 8)
 
-        elseif n.tag == types.Tag.TextField or n.tag == types.Tag.SearchField then
+        when .TextField, .SearchField then
             local _, lh = measure_text_pt(fonts, st, "Ag", 2)
             content_w = 140
             content_h = i32_max(20, lh)
 
-        elseif n.tag == types.Tag.Slider then
+        when .Slider then
             content_w = 120
             content_h = 22
 
-        elseif n.tag == types.Tag.ProgressBar then
+        when .ProgressBar then
             content_w = 120
             content_h = 6
 
-        elseif n.tag == types.Tag.SpinButton then
+        when .SpinButton then
             content_w = 96
             content_h = 28
 
-        elseif n.tag == types.Tag.HeaderBar then
+        when .HeaderBar then
             local c: i32 = n.first_child
             local max_h: i32 = 24
             local sum_w: i32 = 80 // reserve close + maximize chrome
@@ -431,7 +429,7 @@ region text
             content_w = sum_w
             content_h = i32_max(42 - inset_y, max_h)
 
-        elseif n.tag == types.Tag.Stack then
+        when .Stack then
             local act: i32 = stack_active_child(tree, node_id)
             if act >= 0 then
                 local ch: *const types.Node = types.node_const(tree, act)
@@ -439,14 +437,14 @@ region text
                 content_h = ch.pref_h
             end
 
-        elseif n.tag == types.Tag.Overlay then
+        when .Overlay then
             if n.first_child >= 0 then
                 local base: *const types.Node = types.node_const(tree, n.first_child)
                 content_w = base.pref_w
                 content_h = base.pref_h
             end
 
-        elseif n.tag == types.Tag.SplitPane then
+        when .SplitPane then
             local c0: i32 = n.first_child
             local c1: i32 = -1
             if c0 >= 0 then
@@ -476,105 +474,106 @@ region text
                 content_h = h0 + h1 + div
             end
 
-        elseif st.display == types.DISPLAY_GRID then
-            local cols: i32 = st.grid_col_count as i32
-            if cols <= 0 then cols = n.attr_cols end
-            if cols <= 0 then cols = 1 end
-            if cols > 16 then cols = 16 end
-
-            local col_w: [16]i32
-            for k in 0 ..< 16 do
-                col_w[k] = 0
-            end
-            local cur_col: i32 = 0
-            local row_h: i32 = 0
-            local total_h: i32 = 0
-            local rows: i32 = 0
-            local c: i32 = n.first_child
-            while c >= 0 do
-                local ch: *const types.Node = types.node_const(tree, c)
-                if ch.style.display ~= types.DISPLAY_NONE then
-                    local cw: i32 = ch.pref_w + ch.style.margin.left + ch.style.margin.right
-                    local ch_h: i32 = ch.pref_h + ch.style.margin.top + ch.style.margin.bottom
-                    if cw > col_w[cur_col as u64] then
-                        col_w[cur_col as u64] = cw
-                    end
-                    if ch_h > row_h then
-                        row_h = ch_h
-                    end
-                    cur_col += 1
-                    if cur_col >= cols then
-                        if rows > 0 then total_h += st.gap_row end
-                        total_h += row_h
-                        rows += 1
-                        cur_col = 0
-                        row_h = 0
-                    end
-                end
-                c = ch.next_sibling
-            end
-            if cur_col > 0 then
-                if rows > 0 then total_h += st.gap_row end
-                total_h += row_h
-            end
-            local sum_w: i32 = 0
-            for k in 0 ..< cols do
-                if k > 0 then sum_w += st.gap_col end
-                sum_w += col_w[k as u64]
-            end
-            content_w = sum_w
-            content_h = total_h
-
         else
-            // Flex container (Window, Box, ListBox, ScrollView)
-            local is_row: bool = (st.direction == types.DIR_ROW)
-            local main_sum: i32 = 0
-            local cross_max: i32 = 0
-            local vis: i32 = 0
-            local c: i32 = n.first_child
-            while c >= 0 do
-                local ch: *const types.Node = types.node_const(tree, c)
-                if ch.style.display ~= types.DISPLAY_NONE then
-                    local cw: i32 = ch.pref_w + ch.style.margin.left + ch.style.margin.right
-                    local ch_h: i32 = ch.pref_h + ch.style.margin.top + ch.style.margin.bottom
-                    if is_row then
-                        if vis > 0 then main_sum += st.gap_col end
-                        main_sum += cw
-                        cross_max = i32_max(cross_max, ch_h)
-                    else
-                        if vis > 0 then main_sum += st.gap_row end
-                        main_sum += ch_h
-                        cross_max = i32_max(cross_max, cw)
-                    end
-                    vis += 1
+            if st.display == types.DISPLAY_GRID then
+                local cols: i32 = st.grid_col_count as i32
+                if cols <= 0 then cols = n.attr_cols end
+                if cols <= 0 then cols = 1 end
+                if cols > 16 then cols = 16 end
+
+                local col_w: [16]i32
+                for k in 0 ..< 16 do
+                    col_w[k] = 0
                 end
-                c = ch.next_sibling
-            end
-            if is_row then
-                content_w = main_sum
-                content_h = cross_max
-                if st.wrap == types.WRAP_WRAP then
-                    local wrap_w: i32 = 0
-                    if st.width.kind == types.LEN_PT and st.width.val > inset_x then
-                        wrap_w = st.width.val
-                    elseif st.max_width.kind == types.LEN_PT and st.max_width.val > inset_x then
-                        wrap_w = st.max_width.val
-                    elseif n.parent >= 0 then
-                        local pn: *const types.Node = types.node_const(tree, n.parent)
-                        if pn.style.direction == types.DIR_COLUMN and pn.style.width.kind == types.LEN_PT then
-                            local pinset: i32 = pn.style.padding.left + pn.style.padding.right + pn.style.border_w.left + pn.style.border_w.right
-                            local avail: i32 = pn.style.width.val - pinset - st.margin.left - st.margin.right
-                            if avail > inset_x then wrap_w = avail end
+                local cur_col: i32 = 0
+                local row_h: i32 = 0
+                local total_h: i32 = 0
+                local rows: i32 = 0
+                local c: i32 = n.first_child
+                while c >= 0 do
+                    local ch: *const types.Node = types.node_const(tree, c)
+                    if ch.style.display ~= types.DISPLAY_NONE then
+                        local cw: i32 = ch.pref_w + ch.style.margin.left + ch.style.margin.right
+                        local ch_h: i32 = ch.pref_h + ch.style.margin.top + ch.style.margin.bottom
+                        if cw > col_w[cur_col as u64] then
+                            col_w[cur_col as u64] = cw
+                        end
+                        if ch_h > row_h then
+                            row_h = ch_h
+                        end
+                        cur_col += 1
+                        if cur_col >= cols then
+                            if rows > 0 then total_h += st.gap_row end
+                            total_h += row_h
+                            rows += 1
+                            cur_col = 0
+                            row_h = 0
                         end
                     end
-                    if wrap_w > 0 then
-                        content_h = i32_max(0, measure_wrap_row_height(tree, node_id, wrap_w) - inset_y)
-                        if content_w > wrap_w - inset_x then content_w = wrap_w - inset_x end
-                    end
+                    c = ch.next_sibling
                 end
+                if cur_col > 0 then
+                    if rows > 0 then total_h += st.gap_row end
+                    total_h += row_h
+                end
+                local sum_w: i32 = 0
+                for k in 0 ..< cols do
+                    if k > 0 then sum_w += st.gap_col end
+                    sum_w += col_w[k as u64]
+                end
+                content_w = sum_w
+                content_h = total_h
             else
-                content_w = cross_max
-                content_h = main_sum
+                // Flex container (Window, Box, ListBox, ScrollView)
+                local is_row: bool = (st.direction == types.DIR_ROW)
+                local main_sum: i32 = 0
+                local cross_max: i32 = 0
+                local vis: i32 = 0
+                local c: i32 = n.first_child
+                while c >= 0 do
+                    local ch: *const types.Node = types.node_const(tree, c)
+                    if ch.style.display ~= types.DISPLAY_NONE then
+                        local cw: i32 = ch.pref_w + ch.style.margin.left + ch.style.margin.right
+                        local ch_h: i32 = ch.pref_h + ch.style.margin.top + ch.style.margin.bottom
+                        if is_row then
+                            if vis > 0 then main_sum += st.gap_col end
+                            main_sum += cw
+                            cross_max = i32_max(cross_max, ch_h)
+                        else
+                            if vis > 0 then main_sum += st.gap_row end
+                            main_sum += ch_h
+                            cross_max = i32_max(cross_max, cw)
+                        end
+                        vis += 1
+                    end
+                    c = ch.next_sibling
+                end
+                if is_row then
+                    content_w = main_sum
+                    content_h = cross_max
+                    if st.wrap == types.WRAP_WRAP then
+                        local wrap_w: i32 = 0
+                        if st.width.kind == types.LEN_PT and st.width.val > inset_x then
+                            wrap_w = st.width.val
+                        elseif st.max_width.kind == types.LEN_PT and st.max_width.val > inset_x then
+                            wrap_w = st.max_width.val
+                        elseif n.parent >= 0 then
+                            local pn: *const types.Node = types.node_const(tree, n.parent)
+                            if pn.style.direction == types.DIR_COLUMN and pn.style.width.kind == types.LEN_PT then
+                                local pinset: i32 = pn.style.padding.left + pn.style.padding.right + pn.style.border_w.left + pn.style.border_w.right
+                                local avail: i32 = pn.style.width.val - pinset - st.margin.left - st.margin.right
+                                if avail > inset_x then wrap_w = avail end
+                            end
+                        end
+                        if wrap_w > 0 then
+                            content_h = i32_max(0, measure_wrap_row_height(tree, node_id, wrap_w) - inset_y)
+                            if content_w > wrap_w - inset_x then content_w = wrap_w - inset_x end
+                        end
+                    end
+                else
+                    content_w = cross_max
+                    content_h = main_sum
+                end
             end
         end
 
@@ -647,10 +646,10 @@ region text
         n.box_pt.h = ch
 
         local sc: u32 = tree.scale_q16
-        local px0: i32 = types.gfx_scale_q16(x, sc)
-        local py0: i32 = types.gfx_scale_q16(y, sc)
-        local px1: i32 = types.gfx_scale_q16(x + cw, sc)
-        local py1: i32 = types.gfx_scale_q16(y + ch, sc)
+        local px0: i32 = math.scale_q16(x, sc)
+        local py0: i32 = math.scale_q16(y, sc)
+        local px1: i32 = math.scale_q16(x + cw, sc)
+        local py1: i32 = math.scale_q16(y + ch, sc)
         n.box_px.x = px0
         n.box_px.y = py0
         n.box_px.w = i32_max(0, px1 - px0)
@@ -803,7 +802,7 @@ region text
                     if c == last_grow_id then
                         add = extra_c - grow_used
                     else
-                        add = types.gfx_div_s64((extra_c as i64) * (ch.style.grow as i64), total_grow as i64) as i32
+                        add = math.divide_signed_64((extra_c as i64) * (ch.style.grow as i64), total_grow as i64) as i32
                     end
                     cw += add
                     grow_used += add
@@ -909,7 +908,7 @@ region text
                     if k == last_fr then
                         track_w[k as u64] = i32_max(0, rem_w - fr_used)
                     else
-                        local w: i32 = types.gfx_div_s64((rem_w as i64) * (fv as i64), fr_sum as i64) as i32
+                        local w: i32 = math.divide_signed_64((rem_w as i64) * (fv as i64), fr_sum as i64) as i32
                         track_w[k as u64] = w
                         fr_used += w
                     end
@@ -1154,9 +1153,9 @@ region text
             elseif st.justify == types.JUSTIFY_END then
                 start_off = free_space
             elseif st.justify == types.JUSTIFY_BETWEEN and vis_count > 1 then
-                extra_gap = types.gfx_div_s64(free_space as i64, (vis_count - 1) as i64) as i32
+                extra_gap = math.divide_signed_64(free_space as i64, (vis_count - 1) as i64) as i32
             elseif st.justify == types.JUSTIFY_AROUND then
-                local slot: i32 = types.gfx_div_s64(free_space as i64, vis_count as i64) as i32
+                local slot: i32 = math.divide_signed_64(free_space as i64, vis_count as i64) as i32
                 start_off = slot >> 1
                 extra_gap = slot
             end
@@ -1193,12 +1192,12 @@ region text
                     if c == last_grow_id then
                         add = free_space - grow_distributed
                     else
-                        add = types.gfx_div_s64((free_space as i64) * (ch.style.grow as i64), total_grow as i64) as i32
+                        add = math.divide_signed_64((free_space as i64) * (ch.style.grow as i64), total_grow as i64) as i32
                     end
                     m_sz += add
                     grow_distributed += add
                 elseif free_space < 0 and total_shrink > 0 and child_can_shrink(ch, is_row) then
-                    local sub: i32 = types.gfx_div_s64(((-free_space) as i64), total_shrink as i64) as i32
+                    local sub: i32 = math.divide_signed_64(((-free_space) as i64), total_shrink as i64) as i32
                     m_sz -= sub
                     if m_sz < 0 then m_sz = 0 end
                 end
@@ -1361,13 +1360,13 @@ region text
         if n.content_h <= n.box_pt.h or n.box_pt.h <= 0 or n.box_pt.w <= 12 then
             return false
         end
-        local thumb_h: i32 = types.gfx_div_s64((n.box_pt.h as i64) * (n.box_pt.h as i64), n.content_h as i64) as i32
+        local thumb_h: i32 = math.divide_signed_64((n.box_pt.h as i64) * (n.box_pt.h as i64), n.content_h as i64) as i32
         if thumb_h < 20 then thumb_h = 20 end
         local max_thumb: i32 = i32_max(12, n.box_pt.h - 8)
         if thumb_h > max_thumb then thumb_h = max_thumb end
         local max_scroll: i32 = i32_max(1, n.content_h - n.box_pt.h)
         local track_travel: i32 = i32_max(0, n.box_pt.h - thumb_h - 8)
-        local thumb_y: i32 = n.box_pt.y + 4 + (types.gfx_div_s64((n.scroll_y as i64) * (track_travel as i64), max_scroll as i64) as i32)
+        local thumb_y: i32 = n.box_pt.y + 4 + (math.divide_signed_64((n.scroll_y as i64) * (track_travel as i64), max_scroll as i64) as i32)
 
         out_r.x = n.box_pt.x + n.box_pt.w - 11
         out_r.y = thumb_y
@@ -1384,13 +1383,13 @@ region text
         if n.content_w <= n.box_pt.w or n.box_pt.w <= 0 or n.box_pt.h <= 12 then
             return false
         end
-        local thumb_w: i32 = types.gfx_div_s64((n.box_pt.w as i64) * (n.box_pt.w as i64), n.content_w as i64) as i32
+        local thumb_w: i32 = math.divide_signed_64((n.box_pt.w as i64) * (n.box_pt.w as i64), n.content_w as i64) as i32
         if thumb_w < 20 then thumb_w = 20 end
         local max_thumb: i32 = i32_max(12, n.box_pt.w - 8)
         if thumb_w > max_thumb then thumb_w = max_thumb end
         local max_scroll: i32 = i32_max(1, n.content_w - n.box_pt.w)
         local track_travel: i32 = i32_max(0, n.box_pt.w - thumb_w - 8)
-        local thumb_x: i32 = n.box_pt.x + 4 + (types.gfx_div_s64((n.scroll_x as i64) * (track_travel as i64), max_scroll as i64) as i32)
+        local thumb_x: i32 = n.box_pt.x + 4 + (math.divide_signed_64((n.scroll_x as i64) * (track_travel as i64), max_scroll as i64) as i32)
 
         out_r.x = thumb_x
         out_r.y = n.box_pt.y + n.box_pt.h - 11

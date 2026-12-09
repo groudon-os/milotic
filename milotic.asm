@@ -414,7 +414,7 @@ end
 contract chooser_row_at
     inputs    abi.arg0, abi.arg1, abi.arg2
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
 contract find_split_divider_hit
@@ -4491,7 +4491,7 @@ chooser_row_at:
             a0 := t0
             t0 = 28
             a1 := t0
-            invoke types.gfx_div_s64
+            invoke math.divide_signed_64
             t0 := r0
             t0 = sext32(t0)
             t1 := t0
@@ -5372,7 +5372,7 @@ update_scrollbar_from_y:
             a0 := t0
             t0 := r_s4
             a1 := t0
-            invoke types.gfx_div_s64
+            invoke math.divide_signed_64
             t0 := r0
             t0 = sext32(t0)
             r_s1 := t0
@@ -6915,7 +6915,7 @@ update_slider_from_x:
             a0 := t0
             t0 := r_s2
             a1 := t0
-            invoke types.gfx_div_s64
+            invoke math.divide_signed_64
             t0 := r0
             t0 = sext32(t0)
             t1 := t0
@@ -7688,8 +7688,7 @@ text_replace_range:
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l10]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s2 := t0
             t0 = mem64[stack + frame.l0]
@@ -8193,8 +8192,7 @@ text_wrap:
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l15]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s1 := t0
             t0 = mem64[stack + frame.l0]
@@ -8630,7 +8628,7 @@ text_backspace:
             a2 := t0
             t0 := r_s4
             a3 := t0
-            addr.near @t0, _hstr_6026
+            addr.near @t0, _hstr_6018
             a4 := t0
             t0 = 0
             a5 := t0
@@ -8668,7 +8666,7 @@ text_backspace:
             t0 += 152
             t0 = mem32[t0]
             a3 := t0
-            addr.near @t0, _hstr_6057
+            addr.near @t0, _hstr_6049
             a4 := t0
             t0 = 0
             a5 := t0
@@ -12076,7 +12074,7 @@ on_pointer_button_at:
             t0 += 8
             t0 = smem32[t0]
             a1 := t0
-            invoke types.gfx_div_s64
+            invoke math.divide_signed_64
             t0 := r0
             t0 = sext32(t0)
             mem64[stack + frame.l33] = t0
@@ -13663,7 +13661,7 @@ on_key:
             a2 := t0
             t0 = mem64[stack + frame.l22]
             a3 := t0
-            addr.near @t0, _hstr_9773
+            addr.near @t0, _hstr_9765
             a4 := t0
             t0 = 0
             a5 := t0
@@ -14137,7 +14135,7 @@ on_key:
             a2 := t0
             t0 = mem64[stack + frame.l28]
             a3 := t0
-            addr.near @t0, _hstr_10128
+            addr.near @t0, _hstr_10120
             a4 := t0
             t0 = 0
             a5 := t0
@@ -14193,7 +14191,7 @@ on_key:
             t0 += 152
             t0 = mem32[t0]
             a3 := t0
-            addr.near @t0, _hstr_10173
+            addr.near @t0, _hstr_10165
             a4 := t0
             t0 = 0
             a5 := t0
@@ -14258,7 +14256,7 @@ on_key:
             a2 := t0
             t0 = mem64[stack + frame.l31]
             a3 := t0
-            addr.near @t0, _hstr_10221
+            addr.near @t0, _hstr_10213
             a4 := t0
             t0 = 0
             a5 := t0
@@ -14326,7 +14324,7 @@ on_key:
             a2 := t0
             t0 = mem64[stack + frame.l32]
             a3 := t0
-            addr.near @t0, _hstr_10271
+            addr.near @t0, _hstr_10263
             a4 := t0
             t0 = 0
             a5 := t0
@@ -14964,18 +14962,18 @@ _hstr_1947:
     byte 67, 116, 114, 108, 43, 65, 0
 _hstr_2359:
     byte 0
-_hstr_6026:
+_hstr_6018:
     byte 0
-_hstr_6057:
+_hstr_6049:
     byte 0
-_hstr_9773:
+_hstr_9765:
     byte 0
-_hstr_10128:
+_hstr_10120:
     byte 0
-_hstr_10173:
+_hstr_10165:
     byte 0
-_hstr_10221:
+_hstr_10213:
     byte 0
-_hstr_10271:
+_hstr_10263:
     byte 0
 end

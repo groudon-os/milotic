@@ -5,113 +5,7 @@
 import "std/gfx/blit.asm" as blit
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
-import "user/lib/gfx/surface.asm" as surf
-import "user/lib/gfx/blur_shadow.asm" as effects
 import "user/lib/gfx/font.asm" as font
-import "user/lib/gfx/vector.asm" as vec
-
-// Zero-overhead 1-instruction tail_invoke bridges to user/lib/gfx/*.asm (zero duplication)
-extern "asm" function _gfx_scale_q16(val: i32, sc: u32): i32
-extern "asm" function _gfx_scale_min1(val: i32, sc: u32): i32
-extern "asm" function _gfx_div_s64(num: i64, den: i64): i64
-extern "asm" function _gfx_accent_shade(accent_id: u32, shade_idx: u32): u32
-extern "asm" function _gfx_lerp_rgb(c0: u32, c1: u32, t_u16: u32): u32
-extern "asm" function _gfx_draw_rounded(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-extern "asm" function _gfx_draw_bordered(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-extern "asm" function _gfx_draw_bordered_ex(s: *blit.BlitSurface, spec: *surf.CornerBoxSpec)
-extern "asm" function _gfx_draw_shadow(s: *blit.BlitSurface, spec: *effects.ShadowSpec)
-extern "asm" function _gfx_line_metrics(svc: *font.Service, face: u32, ppem_q6: u32, out_m: *font.LineMetrics): u64
-extern "asm" function _gfx_measure_text(svc: *font.Service, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-extern "asm" function _gfx_draw_text(svc: *font.Service, s: *blit.BlitSurface, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-extern "asm" function _gfx_pack_find(pack: *const u8, plen: u64, name: *const u8, nlen: u64, out_e: *vec.PackEntry): u64
-extern "asm" function _gfx_vec_render(s: *blit.BlitSurface, spec: *vec.RenderSpec): u64
-
-asm [=[
-contract _gfx_scale_q16
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_scale_min1
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_div_s64
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_accent_shade
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_lerp_rgb
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_rounded
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_bordered
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_bordered_ex
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_shadow
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_line_metrics
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_measure_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_pack_find
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_vec_render
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-]=]
 
 // ============================================================================
 // Spec 15 §6 Hard Resource Bounds
@@ -850,135 +744,6 @@ end
 
 region text
 
-    asm [=[
-align 4
-_gfx_scale_q16:
-    do
-        tail_invoke math.scale_q16
-    end
-align 4
-_gfx_scale_min1:
-    do
-        tail_invoke math.scale_q16_min1
-    end
-align 4
-_gfx_div_s64:
-    do
-        tail_invoke math.divide_signed_64
-    end
-align 4
-_gfx_accent_shade:
-    do
-        tail_invoke color.accent_shade
-    end
-align 4
-_gfx_lerp_rgb:
-    do
-        tail_invoke color.lerp_linear_rgb
-    end
-align 4
-_gfx_draw_rounded:
-    do
-        tail_invoke surf.draw_rounded_box
-    end
-align 4
-_gfx_draw_bordered:
-    do
-        tail_invoke surf.draw_bordered_box
-    end
-align 4
-_gfx_draw_bordered_ex:
-    do
-        tail_invoke surf.draw_bordered_box_ex
-    end
-align 4
-_gfx_draw_shadow:
-    do
-        tail_invoke effects.draw_elevation_shadow
-    end
-align 4
-_gfx_line_metrics:
-    do
-        tail_invoke font.line_metrics
-    end
-align 4
-_gfx_measure_text:
-    do
-        tail_invoke font.measure_text
-    end
-align 4
-_gfx_draw_text:
-    do
-        tail_invoke font.draw_text
-    end
-align 4
-_gfx_pack_find:
-    do
-        tail_invoke vec.pack_find
-    end
-align 4
-_gfx_vec_render:
-    do
-        tail_invoke vec.render
-    end
-]=]
-
-    export function gfx_scale_q16(val: i32, sc: u32): i32
-        return _gfx_scale_q16(val, sc)
-    end
-
-    export function gfx_scale_min1(val: i32, sc: u32): i32
-        return _gfx_scale_min1(val, sc)
-    end
-
-    export function gfx_div_s64(num: i64, den: i64): i64
-        return _gfx_div_s64(num, den)
-    end
-
-    export function gfx_accent_shade(accent_id: u32, shade_idx: u32): u32
-        return _gfx_accent_shade(accent_id, shade_idx)
-    end
-
-    export function gfx_lerp_rgb(c0: u32, c1: u32, t_u16: u32): u32
-        return _gfx_lerp_rgb(c0, c1, t_u16)
-    end
-
-    export function gfx_draw_rounded(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-        _gfx_draw_rounded(s, spec)
-    end
-
-    export function gfx_draw_bordered(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-        _gfx_draw_bordered(s, spec)
-    end
-
-    export function gfx_draw_bordered_ex(s: *blit.BlitSurface, spec: *surf.CornerBoxSpec)
-        _gfx_draw_bordered_ex(s, spec)
-    end
-
-    export function gfx_draw_shadow(s: *blit.BlitSurface, spec: *effects.ShadowSpec)
-        _gfx_draw_shadow(s, spec)
-    end
-
-    export function gfx_line_metrics(svc: *font.Service, face: u32, ppem_q6: u32, out_m: *font.LineMetrics): u64
-        return _gfx_line_metrics(svc, face, ppem_q6, out_m)
-    end
-
-    export function gfx_measure_text(svc: *font.Service, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-        return _gfx_measure_text(svc, params, ptr, len)
-    end
-
-    export function gfx_draw_text(svc: *font.Service, s: *blit.BlitSurface, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-        return _gfx_draw_text(svc, s, params, ptr, len)
-    end
-
-    export function gfx_pack_find(pack: *const u8, plen: u64, name: *const u8, nlen: u64, out_e: *vec.PackEntry): u64
-        return _gfx_pack_find(pack, plen, name, nlen, out_e)
-    end
-
-    export function gfx_vec_render(s: *blit.BlitSurface, spec: *vec.RenderSpec): u64
-        return _gfx_vec_render(s, spec)
-    end
-
     // Deterministic FNV-1a 32-bit hash (always non-zero: maps 0 -> 1)
     export function hash_bytes(ptr: *const u8, len: u64): u32
         local h: u32 = 2166136261
@@ -1008,12 +773,11 @@ _gfx_vec_render:
         if (s.len as u64) ~= len then
             return false
         end
-        local base: *const u8 = ((tree.strings as u64) + (s.off as u64)) as *const u8
-        return bytes_equal(base, s.len as u64, ptr, len)
+        return bytes_equal(&tree.strings[s.off as u64], s.len as u64, ptr, len)
     end
 
     export function span_ptr(tree: *const Tree, s: *const Span): *const u8
-        return ((tree.strings as u64) + (s.off as u64)) as *const u8
+        return &tree.strings[s.off as u64]
     end
 
     export function node_ptr(tree: *Tree, id: i32): *Node
@@ -1033,7 +797,7 @@ _gfx_vec_render:
             return 0, false
         end
         local off: u32 = tree.str_used
-        local dst: *u8 = ((tree.strings as u64) + (off as u64)) as *u8
+        local dst: *u8 = &tree.strings[off as u64]
         for i in 0 ..< len do
             dst[i] = ptr[i]
         end
@@ -2019,7 +1783,7 @@ _gfx_vec_render:
     end
 
     export function file_chooser_visible_rows(tree: *const Tree): i32
-        local rows: i32 = gfx_div_s64(tree.chooser.list_rect_pt.h as i64, CHOOSER_ROW_H_PT as i64) as i32
+        local rows: i32 = math.divide_signed_64(tree.chooser.list_rect_pt.h as i64, CHOOSER_ROW_H_PT as i64) as i32
         if rows < 1 then rows = 1 end
         return rows
     end
@@ -2192,7 +1956,7 @@ _gfx_vec_render:
             while pos < len and ptr[pos] ~= 32 and ptr[pos] ~= 9 and ptr[pos] ~= 10 do
                 pos += 1
             end
-            local err: u32 = add_class(tree, node_id, ((ptr as u64) + start) as *const u8, pos - start)
+            local err: u32 = add_class(tree, node_id, &ptr[start], pos - start)
             if err ~= OK then
                 return err
             end

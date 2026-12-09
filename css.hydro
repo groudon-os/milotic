@@ -240,36 +240,36 @@ region text
     function resolve_builtin_token(tok_id: u8, theme: u32, accent: u32): u32
         local dark: bool = (theme == (color.THEME_DARK as u32))
         if tok_id == TOK_ACCENT or tok_id == TOK_ACCENT_500 then
-            return types.gfx_accent_shade(accent, color.SHADE_500 as u32)
+            return color.accent_shade(accent, color.SHADE_500 as u32)
         elseif tok_id == TOK_ACCENT_100 then
-            return types.gfx_accent_shade(accent, color.SHADE_100 as u32)
+            return color.accent_shade(accent, color.SHADE_100 as u32)
         elseif tok_id == TOK_ACCENT_300 then
-            return types.gfx_accent_shade(accent, color.SHADE_300 as u32)
+            return color.accent_shade(accent, color.SHADE_300 as u32)
         elseif tok_id == TOK_ACCENT_700 then
-            return types.gfx_accent_shade(accent, color.SHADE_700 as u32)
+            return color.accent_shade(accent, color.SHADE_700 as u32)
         elseif tok_id == TOK_ACCENT_900 then
-            return types.gfx_accent_shade(accent, color.SHADE_900 as u32)
+            return color.accent_shade(accent, color.SHADE_900 as u32)
         elseif tok_id == TOK_ACCENT_TEXT then
             if dark then
-                return types.gfx_accent_shade(accent, color.SHADE_100 as u32)
+                return color.accent_shade(accent, color.SHADE_100 as u32)
             end
-            return types.gfx_accent_shade(accent, color.SHADE_700 as u32)
+            return color.accent_shade(accent, color.SHADE_700 as u32)
         elseif tok_id == TOK_ACCENT_BG then
             if dark then
-                local c: u32 = types.gfx_accent_shade(accent, color.SHADE_300 as u32)
+                local c: u32 = color.accent_shade(accent, color.SHADE_300 as u32)
                 return (c & 0x00FFFFFF) | 0x38000000
             end
-            local c: u32 = types.gfx_accent_shade(accent, color.SHADE_500 as u32)
+            local c: u32 = color.accent_shade(accent, color.SHADE_500 as u32)
             return (c & 0x00FFFFFF) | 0x26000000
         elseif tok_id == TOK_ACCENT_BORDER then
             if dark then
-                local c: u32 = types.gfx_accent_shade(accent, color.SHADE_300 as u32)
+                local c: u32 = color.accent_shade(accent, color.SHADE_300 as u32)
                 return (c & 0x00FFFFFF) | 0xCC000000
             end
-            local c: u32 = types.gfx_accent_shade(accent, color.SHADE_700 as u32)
+            local c: u32 = color.accent_shade(accent, color.SHADE_700 as u32)
             return (c & 0x00FFFFFF) | 0xB8000000
         elseif tok_id == TOK_ACCENT_FOCUS then
-            local c: u32 = types.gfx_accent_shade(accent, color.SHADE_500 as u32)
+            local c: u32 = color.accent_shade(accent, color.SHADE_500 as u32)
             return (c & 0x00FFFFFF) | 0x80000000
         elseif tok_id == TOK_ACCENT_ON_FILL then
             if accent == (color.ACCENT_YELLOW as u32) then
@@ -343,12 +343,12 @@ region text
             if dark then return 0xFF1E1E1E end
             return 0xFFDCDCDC
         elseif tok_id == TOK_DESTRUCTIVE then
-            return types.gfx_accent_shade(color.ACCENT_RED as u32, color.SHADE_500 as u32)
+            return color.accent_shade(color.ACCENT_RED as u32, color.SHADE_500 as u32)
         elseif tok_id == TOK_DESTRUCTIVE_TEXT then
             if dark then
-                return types.gfx_accent_shade(color.ACCENT_RED as u32, color.SHADE_100 as u32)
+                return color.accent_shade(color.ACCENT_RED as u32, color.SHADE_100 as u32)
             end
-            return types.gfx_accent_shade(color.ACCENT_RED as u32, color.SHADE_700 as u32)
+            return color.accent_shade(color.ACCENT_RED as u32, color.SHADE_700 as u32)
         elseif tok_id == TOK_DESTRUCTIVE_BG then
             if dark then return 0x38ED5353 end
             return 0x24C6262E
@@ -487,7 +487,7 @@ region text
         if not skip_ws_and_comments(p) then return false end
         if p.pos + 3 < p.len and p.src[p.pos] == 'a' then
             local st, ln = parse_ident(p)
-            if types.bytes_equal(((p.src as u64) + st) as *const u8, ln, "auto", 4) then
+            if types.bytes_equal(&p.src[st], ln, "auto", 4) then
                 out.kind = types.LEN_AUTO
                 out.val = 0
                 return true
@@ -533,7 +533,7 @@ region text
             advance(p)
             local st, ln = parse_ident(p)
             if ln == 0 then return false end
-            local tptr: *const u8 = ((p.src as u64) + st) as *const u8
+            local tptr: *const u8 = &p.src[st]
             out.kind = types.COLOR_TOKEN
             out._p0 = lookup_builtin_token(tptr, ln)
             out._p1 = 0
@@ -550,7 +550,7 @@ region text
                 advance(p)
             end
             local hlen: u64 = p.pos - start
-            local hptr: *const u8 = ((p.src as u64) + start) as *const u8
+            local hptr: *const u8 = &p.src[start]
             local argb: u32 = 0
             if hlen == 3 then
                 local r: u32 = hex_digit(hptr[0]) * 17
@@ -582,7 +582,7 @@ region text
         // Named / functional colors
         local st, ln = parse_ident(p)
         if ln == 0 then return false end
-        local nptr: *const u8 = ((p.src as u64) + st) as *const u8
+        local nptr: *const u8 = &p.src[st]
         if types.bytes_equal(nptr, ln, "transparent", 11) then
             out.kind = types.COLOR_SOLID
             out._p0 = 0
@@ -632,7 +632,7 @@ region text
     function parse_at_rule(p: *CssParser): bool
         advance(p) // consume '@'
         local st, ln = parse_ident(p)
-        local kw: *const u8 = ((p.src as u64) + st) as *const u8
+        local kw: *const u8 = &p.src[st]
         if not types.bytes_equal(kw, ln, "color", 5) then
             p.err = types.ERR_CSS_FORBIDDEN_AT
             return false
@@ -643,7 +643,7 @@ region text
             p.err = types.ERR_SYNTAX
             return false
         end
-        local name_ptr: *const u8 = ((p.src as u64) + nst) as *const u8
+        local name_ptr: *const u8 = &p.src[nst]
         local name_hash: u32 = types.hash_bytes(name_ptr, nln)
 
         local cref: types.ColorRef
@@ -695,7 +695,7 @@ region text
                 got_any = true
             elseif is_lower(b) then
                 local st, ln = parse_ident(p)
-                local tptr: *const u8 = ((p.src as u64) + st) as *const u8
+                local tptr: *const u8 = &p.src[st]
                 local tag: types.Tag = types.lookup_tag(tptr, ln)
                 if tag == types.Tag.None then
                     p.err = types.ERR_CSS_FORBIDDEN_SEL
@@ -721,7 +721,7 @@ region text
                     p.err = types.ERR_MAX_CLASSES
                     return 0, false
                 end
-                local cptr: *const u8 = ((p.src as u64) + st) as *const u8
+                local cptr: *const u8 = &p.src[st]
                 out.class_hashes[out.class_count as u64] = types.hash_bytes(cptr, ln)
                 out.class_count += 1
                 spec += 10
@@ -737,7 +737,7 @@ region text
                     p.err = types.ERR_CSS_FORBIDDEN_SEL
                     return 0, false
                 end
-                local iptr: *const u8 = ((p.src as u64) + st) as *const u8
+                local iptr: *const u8 = &p.src[st]
                 out.has_id = 1
                 out.id_hash = types.hash_bytes(iptr, ln)
                 spec += 100
@@ -759,7 +759,7 @@ region text
                     p.err = types.ERR_CSS_FORBIDDEN_SEL
                     return 0, false
                 end
-                local sptr: *const u8 = ((p.src as u64) + st) as *const u8
+                local sptr: *const u8 = &p.src[st]
                 if types.bytes_equal(sptr, ln, "hover", 5) then
                     out.state_mask |= types.STATE_HOVER
                 elseif types.bytes_equal(sptr, ln, "active", 6) then
@@ -942,7 +942,7 @@ region text
             p.err = types.ERR_SYNTAX
             return false
         end
-        local pptr: *const u8 = ((p.src as u64) + pst) as *const u8
+        local pptr: *const u8 = &p.src[pst]
         local prop: u16 = lookup_prop(pptr, pln)
         if prop == 0 then
             p.err = types.ERR_CSS_UNKNOWN_PROP
@@ -975,7 +975,7 @@ region text
 
         if prop == types.PROP_DISPLAY then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "flex", 4) then d.flags = types.DISPLAY_FLEX as u16
             elseif types.bytes_equal(vp, ln, "grid", 4) then d.flags = types.DISPLAY_GRID as u16
             elseif types.bytes_equal(vp, ln, "none", 4) then d.flags = types.DISPLAY_NONE as u16
@@ -983,14 +983,14 @@ region text
 
         elseif prop == types.PROP_DIRECTION then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "row", 3) then d.flags = types.DIR_ROW as u16
             elseif types.bytes_equal(vp, ln, "column", 6) then d.flags = types.DIR_COLUMN as u16
             else ok = false end
 
         elseif prop == types.PROP_WRAP then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "nowrap", 6) then d.flags = types.WRAP_NOWRAP as u16
             elseif types.bytes_equal(vp, ln, "wrap", 4) then d.flags = types.WRAP_WRAP as u16
             else ok = false end
@@ -1011,7 +1011,7 @@ region text
 
         elseif prop == types.PROP_ALIGN then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "stretch", 7) then d.flags = types.ALIGN_STRETCH as u16
             elseif types.bytes_equal(vp, ln, "start", 5) then d.flags = types.ALIGN_START as u16
             elseif types.bytes_equal(vp, ln, "center", 6) then d.flags = types.ALIGN_CENTER as u16
@@ -1020,7 +1020,7 @@ region text
 
         elseif prop == types.PROP_JUSTIFY then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "start", 5) then d.flags = types.JUSTIFY_START as u16
             elseif types.bytes_equal(vp, ln, "center", 6) then d.flags = types.JUSTIFY_CENTER as u16
             elseif types.bytes_equal(vp, ln, "end", 3) then d.flags = types.JUSTIFY_END as u16
@@ -1043,7 +1043,7 @@ region text
             local tr_n: u32 = 0
             if p.pos < p.len and p.src[p.pos] == 'r' then
                 local st, ln = parse_ident(p)
-                local vp: *const u8 = ((p.src as u64) + st) as *const u8
+                local vp: *const u8 = &p.src[st]
                 if not types.bytes_equal(vp, ln, "repeat", 6) then
                     ok = false
                 elseif p.pos >= p.len or p.src[p.pos] ~= '(' then
@@ -1135,7 +1135,7 @@ region text
 
         elseif prop == types.PROP_OVERFLOW then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "visible", 7) then d.flags = types.OVERFLOW_VISIBLE as u16
             elseif types.bytes_equal(vp, ln, "clip", 4) then d.flags = types.OVERFLOW_CLIP as u16
             elseif types.bytes_equal(vp, ln, "scroll", 6) then d.flags = types.OVERFLOW_SCROLL as u16
@@ -1147,7 +1147,7 @@ region text
             local save_line: u32 = p.line
             local save_col: u32 = p.col
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if ln == 4 and types.bytes_equal(vp, ln, "none", 4) then
                 d.flags = types.BG_NONE as u16
             elseif ln == 15 and types.bytes_equal(vp, ln, "linear-gradient", 15) then
@@ -1157,7 +1157,7 @@ region text
                     advance(p)
                     skip_ws_and_comments(p)
                     local dst_i, dln = parse_ident(p)
-                    local dvp: *const u8 = ((p.src as u64) + dst_i) as *const u8
+                    local dvp: *const u8 = &p.src[dst_i]
                     if types.bytes_equal(dvp, dln, "vertical", 8) then
                         d.flags = types.BG_GRAD_V as u16
                     elseif types.bytes_equal(dvp, dln, "horizontal", 10) then
@@ -1205,7 +1205,7 @@ region text
         elseif prop == types.PROP_BORDER or prop == types.PROP_BORDER_TOP or prop == types.PROP_BORDER_RIGHT or prop == types.PROP_BORDER_BOTTOM or prop == types.PROP_BORDER_LEFT or prop == types.PROP_INNER_HIGHLIGHT then
             if p.pos + 3 < p.len and p.src[p.pos] == 'n' then
                 local st, ln = parse_ident(p)
-                if types.bytes_equal(((p.src as u64) + st) as *const u8, ln, "none", 4) then
+                if types.bytes_equal(&p.src[st], ln, "none", 4) then
                     d.v0 = 0
                     d.c0.kind = types.COLOR_NONE
                 else
@@ -1224,7 +1224,7 @@ region text
         elseif prop == types.PROP_SHADOW then
             if p.pos + 3 < p.len and p.src[p.pos] == 'n' then
                 local st, ln = parse_ident(p)
-                if types.bytes_equal(((p.src as u64) + st) as *const u8, ln, "none", 4) then
+                if types.bytes_equal(&p.src[st], ln, "none", 4) then
                     d.flags = 0
                 else
                     ok = false
@@ -1294,7 +1294,7 @@ region text
         elseif prop == types.PROP_BACKDROP_BLUR then
             if p.pos + 3 < p.len and p.src[p.pos] == 'n' then
                 local st, ln = parse_ident(p)
-                if types.bytes_equal(((p.src as u64) + st) as *const u8, ln, "none", 4) then
+                if types.bytes_equal(&p.src[st], ln, "none", 4) then
                     d.v0 = 0
                 else
                     ok = false
@@ -1312,7 +1312,7 @@ region text
 
         elseif prop == types.PROP_FONT_FAMILY then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "sans", 4) then d.flags = types.FONT_SANS as u16
             elseif types.bytes_equal(vp, ln, "mono", 4) then d.flags = types.FONT_MONO as u16
             else ok = false end
@@ -1333,7 +1333,7 @@ region text
                 else ok = false end
             else
                 local st, ln = parse_ident(p)
-                local vp: *const u8 = ((p.src as u64) + st) as *const u8
+                local vp: *const u8 = &p.src[st]
                 if types.bytes_equal(vp, ln, "regular", 7) then d.flags = types.WEIGHT_REGULAR as u16
                 elseif types.bytes_equal(vp, ln, "medium", 6) then d.flags = types.WEIGHT_MEDIUM as u16
                 elseif types.bytes_equal(vp, ln, "semibold", 8) then d.flags = types.WEIGHT_SEMIBOLD as u16
@@ -1343,7 +1343,7 @@ region text
 
         elseif prop == types.PROP_TEXT_ALIGN then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "start", 5) then d.flags = types.TEXT_START as u16
             elseif types.bytes_equal(vp, ln, "center", 6) then d.flags = types.TEXT_CENTER as u16
             elseif types.bytes_equal(vp, ln, "end", 3) then d.flags = types.TEXT_END as u16
@@ -1351,7 +1351,7 @@ region text
 
         elseif prop == types.PROP_TEXT_OVERFLOW then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "clip", 4) then d.flags = types.TEXT_CLIP as u16
             elseif types.bytes_equal(vp, ln, "ellipsis", 8) then d.flags = types.TEXT_ELLIPSIS as u16
             elseif types.bytes_equal(vp, ln, "wrap", 4) then d.flags = types.TEXT_WRAP as u16
@@ -1359,7 +1359,7 @@ region text
 
         elseif prop == types.PROP_CURSOR then
             local st, ln = parse_ident(p)
-            local vp: *const u8 = ((p.src as u64) + st) as *const u8
+            local vp: *const u8 = &p.src[st]
             if types.bytes_equal(vp, ln, "default", 7) then d.flags = types.CURSOR_DEFAULT as u16
             elseif types.bytes_equal(vp, ln, "pointer", 7) then d.flags = types.CURSOR_POINTER as u16
             elseif types.bytes_equal(vp, ln, "text", 4) then d.flags = types.CURSOR_TEXT as u16

@@ -3,96 +3,7 @@
 import "std/gfx/blit.asm" as blit
 import "user/lib/gfx/math.asm" as math
 import "user/lib/gfx/color.asm" as color
-import "user/lib/gfx/surface.asm" as surf
-import "user/lib/gfx/blur_shadow.asm" as effects
 import "user/lib/gfx/font.asm" as font
-import "user/lib/gfx/vector.asm" as vec
-
-contract _gfx_scale_q16
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_scale_min1
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_div_s64
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_accent_shade
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_lerp_rgb
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_rounded
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_bordered
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_bordered_ex
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_shadow
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_line_metrics
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_measure_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_draw_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_pack_find
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-contract _gfx_vec_render
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-
 MAX_UIML_BYTES = 262144
 MAX_CSS_BYTES = 131072
 MAX_NODES = 4096
@@ -1094,104 +1005,6 @@ assert Tree.menu == 472
 assert Tree.dialog == 3568
 assert Tree.chooser == 4024
 
-// hydro: function gfx_scale_q16(val: i32, sc: u32): i32
-contract gfx_scale_q16
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_scale_min1(val: i32, sc: u32): i32
-contract gfx_scale_min1
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_div_s64(num: i64, den: i64): i64
-contract gfx_div_s64
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_accent_shade(accent_id: u32, shade_idx: u32): u32
-contract gfx_accent_shade
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_lerp_rgb(c0: u32, c1: u32, t_u16: u32): u32
-contract gfx_lerp_rgb
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_draw_rounded(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-contract gfx_draw_rounded
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_draw_bordered(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
-contract gfx_draw_bordered
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_draw_bordered_ex(s: *blit.BlitSurface, spec: *surf.CornerBoxSpec)
-contract gfx_draw_bordered_ex
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_draw_shadow(s: *blit.BlitSurface, spec: *effects.ShadowSpec)
-contract gfx_draw_shadow
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_line_metrics(svc: *font.Service, face: u32, ppem_q6: u32, out_m: *font.LineMetrics): u64
-contract gfx_line_metrics
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_measure_text(svc: *font.Service, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-contract gfx_measure_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_draw_text(svc: *font.Service, s: *blit.BlitSurface, params: *font.DrawParams, ptr: *const u8, len: u64): i32
-contract gfx_draw_text
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_pack_find(pack: *const u8, plen: u64, name: *const u8, nlen: u64, out_e: *vec.PackEntry): u64
-contract gfx_pack_find
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
-// hydro: function gfx_vec_render(s: *blit.BlitSurface, spec: *vec.RenderSpec): u64
-contract gfx_vec_render
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
 // hydro: function hash_bytes(ptr: *const u8, len: u64): u32
 contract hash_bytes
     inputs    abi.arg0, abi.arg1
@@ -1466,7 +1279,7 @@ end
 contract file_chooser_visible_rows
     inputs    abi.arg0
     outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
 // hydro: function file_chooser_clear_entries(tree: *Tree)
@@ -1501,7 +1314,7 @@ end
 contract file_chooser_scroll
     inputs    abi.arg0, abi.arg1
     outputs   none
-    clobbers  abi.volatile_gp, flags
+    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
     stack_net 0
 end
 // hydro: function add_class(tree: *Tree, node_id: i32, ptr: *const u8, len: u64): u32
@@ -1554,391 +1367,6 @@ contract has_class_hash
     stack_net 0
 end
 region text
-
-align 4
-_gfx_scale_q16:
-    do
-        tail_invoke math.scale_q16
-    end
-align 4
-_gfx_scale_min1:
-    do
-        tail_invoke math.scale_q16_min1
-    end
-align 4
-_gfx_div_s64:
-    do
-        tail_invoke math.divide_signed_64
-    end
-align 4
-_gfx_accent_shade:
-    do
-        tail_invoke color.accent_shade
-    end
-align 4
-_gfx_lerp_rgb:
-    do
-        tail_invoke color.lerp_linear_rgb
-    end
-align 4
-_gfx_draw_rounded:
-    do
-        tail_invoke surf.draw_rounded_box
-    end
-align 4
-_gfx_draw_bordered:
-    do
-        tail_invoke surf.draw_bordered_box
-    end
-align 4
-_gfx_draw_bordered_ex:
-    do
-        tail_invoke surf.draw_bordered_box_ex
-    end
-align 4
-_gfx_draw_shadow:
-    do
-        tail_invoke effects.draw_elevation_shadow
-    end
-align 4
-_gfx_line_metrics:
-    do
-        tail_invoke font.line_metrics
-    end
-align 4
-_gfx_measure_text:
-    do
-        tail_invoke font.measure_text
-    end
-align 4
-_gfx_draw_text:
-    do
-        tail_invoke font.draw_text
-    end
-align 4
-_gfx_pack_find:
-    do
-        tail_invoke vec.pack_find
-    end
-align 4
-_gfx_vec_render:
-    do
-        tail_invoke vec.render
-    end
-
-align 4
-gfx_scale_q16:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_scale_q16
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_scale_min1:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_scale_min1
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_div_s64:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_div_s64
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_accent_shade:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_accent_shade
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_lerp_rgb:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            t0 := r_s2
-            a2 := t0
-            invoke _gfx_lerp_rgb
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_draw_rounded:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_draw_rounded
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_draw_bordered:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_draw_bordered
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_draw_bordered_ex:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_draw_bordered_ex
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_draw_shadow:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_draw_shadow
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_line_metrics:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s3 := a3
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            t0 := r_s2
-            a2 := t0
-            t0 := r_s3
-            a3 := t0
-            invoke _gfx_line_metrics
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_measure_text:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s3 := a3
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            t0 := r_s2
-            a2 := t0
-            t0 := r_s3
-            a3 := t0
-            invoke _gfx_measure_text
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_draw_text:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s3 := a3
-            r_s4 := a4
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            t0 := r_s2
-            a2 := t0
-            t0 := r_s3
-            a3 := t0
-            t0 := r_s4
-            a4 := t0
-            invoke _gfx_draw_text
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_pack_find:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s3 := a3
-            r_s4 := a4
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            t0 := r_s2
-            a2 := t0
-            t0 := r_s3
-            a3 := t0
-            t0 := r_s4
-            a4 := t0
-            invoke _gfx_pack_find
-        .ret:
-        end
-        ret
-    end
-
-align 4
-gfx_vec_render:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            t0 := r_s0
-            a0 := t0
-            t0 := r_s1
-            a1 := t0
-            invoke _gfx_vec_render
-        .ret:
-        end
-        ret
-    end
-
 align 4
 hash_bytes:
     do
@@ -2065,8 +1493,8 @@ span_equal:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4, a5 @ abi.arg5
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
             r_s2 := a0
             r_s0 := a1
             r_s3 := a2
@@ -2086,11 +1514,8 @@ span_equal:
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 = mem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
-            r_s4 := t0
-            t0 := r_s4
             a0 := t0
             t0 := r_s0
             t0 += 4
@@ -2122,8 +1547,7 @@ span_ptr:
             mem64[stack + frame.e0] = t0
             t0 := r_s1
             t0 = mem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
             r0 := t0
         .ret:
@@ -2228,8 +1652,7 @@ arena_push_str:
             t0 = mem64[t0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[stack + frame.e0]
             t0 += t1
             r_s4 := t0
             t0 = 0
@@ -3010,7 +2433,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2677
+            addr.near @t0, _hstr_2274
             a2 := t0
             t0 = 3
             a3 := t0
@@ -3025,7 +2448,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2688
+            addr.near @t0, _hstr_2285
             a2 := t0
             t0 = 6
             a3 := t0
@@ -3040,7 +2463,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2699
+            addr.near @t0, _hstr_2296
             a2 := t0
             t0 = 11
             a3 := t0
@@ -3062,7 +2485,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2717
+            addr.near @t0, _hstr_2314
             a2 := t0
             t0 = 6
             a3 := t0
@@ -3077,7 +2500,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2728
+            addr.near @t0, _hstr_2325
             a2 := t0
             t0 = 9
             a3 := t0
@@ -3099,7 +2522,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2746
+            addr.near @t0, _hstr_2343
             a2 := t0
             t0 = 4
             a3 := t0
@@ -3121,7 +2544,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2764
+            addr.near @t0, _hstr_2361
             a2 := t0
             t0 = 10
             a3 := t0
@@ -3143,7 +2566,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2782
+            addr.near @t0, _hstr_2379
             a2 := t0
             t0 = 4
             a3 := t0
@@ -3165,7 +2588,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2800
+            addr.near @t0, _hstr_2397
             a2 := t0
             t0 = 5
             a3 := t0
@@ -3180,7 +2603,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2811
+            addr.near @t0, _hstr_2408
             a2 := t0
             t0 = 8
             a3 := t0
@@ -3202,7 +2625,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2829
+            addr.near @t0, _hstr_2426
             a2 := t0
             t0 = 12
             a3 := t0
@@ -3224,7 +2647,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2847
+            addr.near @t0, _hstr_2444
             a2 := t0
             t0 = 7
             a3 := t0
@@ -3246,7 +2669,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2865
+            addr.near @t0, _hstr_2462
             a2 := t0
             t0 = 12
             a3 := t0
@@ -3268,7 +2691,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2883
+            addr.near @t0, _hstr_2480
             a2 := t0
             t0 = 12
             a3 := t0
@@ -3290,7 +2713,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2901
+            addr.near @t0, _hstr_2498
             a2 := t0
             t0 = 5
             a3 := t0
@@ -3305,7 +2728,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2912
+            addr.near @t0, _hstr_2509
             a2 := t0
             t0 = 6
             a3 := t0
@@ -3320,7 +2743,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2923
+            addr.near @t0, _hstr_2520
             a2 := t0
             t0 = 6
             a3 := t0
@@ -3335,7 +2758,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2934
+            addr.near @t0, _hstr_2531
             a2 := t0
             t0 = 10
             a3 := t0
@@ -3350,7 +2773,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2945
+            addr.near @t0, _hstr_2542
             a2 := t0
             t0 = 11
             a3 := t0
@@ -3365,7 +2788,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2956
+            addr.near @t0, _hstr_2553
             a2 := t0
             t0 = 11
             a3 := t0
@@ -3380,7 +2803,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2967
+            addr.near @t0, _hstr_2564
             a2 := t0
             t0 = 12
             a3 := t0
@@ -3402,7 +2825,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2985
+            addr.near @t0, _hstr_2582
             a2 := t0
             t0 = 10
             a3 := t0
@@ -3424,7 +2847,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_3003
+            addr.near @t0, _hstr_2600
             a2 := t0
             t0 = 6
             a3 := t0
@@ -3446,7 +2869,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_3021
+            addr.near @t0, _hstr_2618
             a2 := t0
             t0 = 6
             a3 := t0
@@ -7778,7 +7201,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_6092
+            addr.near @t0, _hstr_5689
             a2 := t0
             t0 = 6
             a3 := t0
@@ -7847,7 +7270,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_6134
+            addr.near @t0, _hstr_5731
             a2 := t0
             t0 = 2
             a3 := t0
@@ -8580,7 +8003,7 @@ file_chooser_visible_rows:
             a0 := t0
             t0 = 28
             a1 := t0
-            invoke gfx_div_s64
+            invoke math.divide_signed_64
             t0 := r0
             t0 = sext32(t0)
             r_s0 := t0
@@ -9758,7 +9181,9 @@ set_class:
             t0 = mem64[stack + frame.l1]
             a1 := t0
             t0 := r_s1
-            t1 := r_s4
+            mem64[stack + frame.e0] = t0
+            t0 := r_s4
+            t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
             t0 := r_s0
@@ -10130,56 +9555,56 @@ has_class_hash:
 end
 
 region rodata
-_hstr_2677:
+_hstr_2274:
     byte 98, 111, 120, 0
-_hstr_2688:
+_hstr_2285:
     byte 98, 117, 116, 116, 111, 110, 0
-_hstr_2699:
+_hstr_2296:
     byte 98, 97, 99, 107, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2717:
+_hstr_2314:
     byte 99, 97, 110, 118, 97, 115, 0
-_hstr_2728:
+_hstr_2325:
     byte 99, 104, 101, 99, 107, 45, 98, 111, 120, 0
-_hstr_2746:
+_hstr_2343:
     byte 103, 114, 105, 100, 0
-_hstr_2764:
+_hstr_2361:
     byte 104, 101, 97, 100, 101, 114, 45, 98, 97, 114, 0
-_hstr_2782:
+_hstr_2379:
     byte 105, 99, 111, 110, 0
-_hstr_2800:
+_hstr_2397:
     byte 108, 97, 98, 101, 108, 0
-_hstr_2811:
+_hstr_2408:
     byte 108, 105, 115, 116, 45, 98, 111, 120, 0
-_hstr_2829:
+_hstr_2426:
     byte 109, 111, 100, 101, 45, 98, 117, 116, 116, 111, 110, 115, 0
-_hstr_2847:
+_hstr_2444:
     byte 111, 118, 101, 114, 108, 97, 121, 0
-_hstr_2865:
+_hstr_2462:
     byte 112, 114, 111, 103, 114, 101, 115, 115, 45, 98, 97, 114, 0
-_hstr_2883:
+_hstr_2480:
     byte 114, 97, 100, 105, 111, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2901:
+_hstr_2498:
     byte 115, 116, 97, 99, 107, 0
-_hstr_2912:
+_hstr_2509:
     byte 115, 119, 105, 116, 99, 104, 0
-_hstr_2923:
+_hstr_2520:
     byte 115, 108, 105, 100, 101, 114, 0
-_hstr_2934:
+_hstr_2531:
     byte 115, 112, 108, 105, 116, 45, 112, 97, 110, 101, 0
-_hstr_2945:
+_hstr_2542:
     byte 115, 99, 114, 111, 108, 108, 45, 118, 105, 101, 119, 0
-_hstr_2956:
+_hstr_2553:
     byte 115, 112, 105, 110, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2967:
+_hstr_2564:
     byte 115, 101, 97, 114, 99, 104, 45, 102, 105, 101, 108, 100, 0
-_hstr_2985:
+_hstr_2582:
     byte 116, 101, 120, 116, 45, 102, 105, 101, 108, 100, 0
-_hstr_3003:
+_hstr_2600:
     byte 118, 101, 99, 116, 111, 114, 0
-_hstr_3021:
+_hstr_2618:
     byte 119, 105, 110, 100, 111, 119, 0
-_hstr_6092:
+_hstr_5689:
     byte 67, 97, 110, 99, 101, 108, 0
-_hstr_6134:
+_hstr_5731:
     byte 79, 75, 0
 end

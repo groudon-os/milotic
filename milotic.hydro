@@ -666,7 +666,7 @@ region text
         end
         local rel_y: i32 = y_pt - fc.list_rect_pt.y
         if rel_y < 0 then return -1 end
-        local row: i32 = fc.scroll_row + (types.gfx_div_s64(rel_y as i64, types.CHOOSER_ROW_H_PT as i64) as i32)
+        local row: i32 = fc.scroll_row + (math.divide_signed_64(rel_y as i64, types.CHOOSER_ROW_H_PT as i64) as i32)
         if row < 0 or (row as u32) >= fc.entry_count then
             return -1
         end
@@ -773,7 +773,7 @@ region text
         local rel: i32 = new_thumb_y - (n.box_pt.y + 4)
         if rel < 0 then rel = 0 end
         if rel > track_travel then rel = track_travel end
-        local ns: i32 = types.gfx_div_s64((rel as i64) * (max_scroll as i64), track_travel as i64) as i32
+        local ns: i32 = math.divide_signed_64((rel as i64) * (max_scroll as i64), track_travel as i64) as i32
         if ns < 0 then ns = 0 end
         if ns > max_scroll then ns = max_scroll end
         if ns ~= n.scroll_y then
@@ -1022,7 +1022,7 @@ region text
         local span_v: i32 = n.max_val - n.min_val
         local nv: i32 = n.min_val
         if span_v > 0 then
-            nv = n.min_val + (types.gfx_div_s64(((rel as i64) * (span_v as i64)) + ((track_w >> 1) as i64), track_w as i64) as i32)
+            nv = n.min_val + (math.divide_signed_64(((rel as i64) * (span_v as i64)) + ((track_w >> 1) as i64), track_w as i64) as i32)
         end
         if nv < n.min_val then nv = n.min_val end
         if nv > n.max_val then nv = n.max_val end
@@ -1135,7 +1135,7 @@ region text
             return false
         end
         local new_off: u32 = tree.str_used
-        local dst: *u8 = ((tree.strings as u64) + (new_off as u64)) as *u8
+        local dst: *u8 = &tree.strings[new_off as u64]
         local src: *const u8 = types.span_ptr(tree, &fn.value)
         local p: u64 = 0
         for i in 0 ..< (lo as u64) do
@@ -1199,7 +1199,7 @@ region text
         end
 
         local new_off: u32 = tree.str_used
-        local dst: *u8 = ((tree.strings as u64) + (new_off as u64)) as *u8
+        local dst: *u8 = &tree.strings[new_off as u64]
         local src: *const u8 = types.span_ptr(tree, &fn.value)
         local p: u64 = 0
         for i in 0 ..< (lo as u64) do
@@ -1794,7 +1794,7 @@ region text
                 local cnt: i32 = lay.mode_buttons_count(tree, pid)
                 if cnt > 0 and pn.box_pt.w > 0 then
                     local rel_x: i32 = x_pt - pn.box_pt.x
-                    local idx: i32 = types.gfx_div_s64((rel_x as i64) * (cnt as i64), pn.box_pt.w as i64) as i32
+                    local idx: i32 = math.divide_signed_64((rel_x as i64) * (cnt as i64), pn.box_pt.w as i64) as i32
                     if idx < 0 then idx = 0 end
                     if idx >= cnt then idx = cnt - 1 end
                     pn.num_val = idx
