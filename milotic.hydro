@@ -217,6 +217,74 @@ region text
         return lay.scrollbar_thumb_rect(n, out_r)
     end
 
+    export function set_focus(tree: *types.Tree, node_id: i32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            set_focused_node(tree, -1)
+            return
+        end
+        local n: *const types.Node = types.node_const(tree, node_id)
+        if n.tag == types.Tag.None or (n.state_flags & types.STATE_DISABLED) ~= 0 then
+            return
+        end
+        set_focused_node(tree, node_id)
+    end
+
+    export function scroll_to(tree: *types.Tree, node_id: i32, y: i32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        local n: *types.Node = types.node_ptr(tree, node_id)
+        if n.tag == types.Tag.None then
+            return
+        end
+        local max_s: i32 = n.content_h - n.box_pt.h
+        if max_s < 0 then max_s = 0 end
+        local pending_layout: bool = (tree.dirty_full ~= 0 or tree.need_relayout ~= 0)
+        if y < 0 then
+            if pending_layout then
+                n.scroll_y = 0x3FFFFFFF
+            else
+                n.scroll_y = max_s
+            end
+        else
+            local clamped: i32 = y
+            if (not pending_layout) and clamped > max_s then
+                clamped = max_s
+            end
+            n.scroll_y = clamped
+        end
+        tree.need_relayout = 1
+        tree.dirty_full = 1
+    end
+
+    export function scroll_to_x(tree: *types.Tree, node_id: i32, x: i32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        local n: *types.Node = types.node_ptr(tree, node_id)
+        if n.tag == types.Tag.None then
+            return
+        end
+        local max_s: i32 = n.content_w - n.box_pt.w
+        if max_s < 0 then max_s = 0 end
+        local pending_layout: bool = (tree.dirty_full ~= 0 or tree.need_relayout ~= 0)
+        if x < 0 then
+            if pending_layout then
+                n.scroll_x = 0x3FFFFFFF
+            else
+                n.scroll_x = max_s
+            end
+        else
+            local clamped: i32 = x
+            if (not pending_layout) and clamped > max_s then
+                clamped = max_s
+            end
+            n.scroll_x = clamped
+        end
+        tree.need_relayout = 1
+        tree.dirty_full = 1
+    end
+
     // ========================================================================
     // Geometry, Hit-Test & CSD Resize Region Detection
     // ========================================================================

@@ -1601,10 +1601,12 @@ region text
             st.align = d.flags as u8
         elseif prop == types.PROP_JUSTIFY then
             st.justify = d.flags as u8
+            st.style_flags |= types.SFLAG_JUSTIFY_SET
         elseif prop == types.PROP_GROW then
             st.grow = d.flags as u8
         elseif prop == types.PROP_SHRINK then
             st.shrink = d.flags as u8
+            st.style_flags |= types.SFLAG_SHRINK_SET
         elseif prop == types.PROP_GRID_COLUMNS then
             local cnt: u32 = d.flags as u32
             if cnt > 16 then cnt = 16 end
@@ -1725,6 +1727,7 @@ region text
             st.font_weight = d.flags as u8
         elseif prop == types.PROP_TEXT_ALIGN then
             st.text_align = d.flags as u8
+            st.style_flags |= types.SFLAG_TEXT_ALIGN_SET
         elseif prop == types.PROP_TEXT_OVERFLOW then
             st.text_overflow = d.flags as u8
         elseif prop == types.PROP_CURSOR then
@@ -1762,6 +1765,9 @@ region text
         if n.tag == types.Tag.HeaderBar then
             st.align = types.ALIGN_CENTER
         end
+        if n.tag == types.Tag.Icon or n.tag == types.Tag.Vector or n.tag == types.Tag.Switch or n.tag == types.Tag.CheckBox or n.tag == types.Tag.RadioButton or n.tag == types.Tag.Button or n.tag == types.Tag.BackButton or n.tag == types.Tag.ModeButtons then
+            st.shrink = 0
+        end
         if n.tag == types.Tag.Window then
             if theme == (color.THEME_DARK as u32) then
                 st.color = 0xFFF0F0F0
@@ -1771,7 +1777,7 @@ region text
         end
     end
 
-    function resolve_node(tree: *types.Tree, sheet: *const types.Stylesheet, node_id: i32, theme: u32, accent: u32)
+    function resolve_node(tree: *types.Tree, sheet: *const types.Stylesheet, node_id: i32, theme: u32, accent: u32, hidden_hash: u32)
         local n: *types.Node = types.node_ptr(tree, node_id)
         types.reset_style(&n.style)
 
@@ -1833,9 +1839,14 @@ region text
                 apply_decl(sheet, &n.style, d, theme, accent)
             end
         end
+
+        // Built-in .hidden invariant: always wins over app display rules
+        if types.has_class_hash(n, hidden_hash) then
+            n.style.display = types.DISPLAY_NONE
+        end
     end
 
-    // Resolve the entire Tree in pre-order (iterative stack, zero recursion)
+    // Resolve the entire Tree in pre-order (O(1) stack sibling-pointer traversal, handles unlimited siblings)
     export function resolve_tree(tree: *types.Tree, sheet: *const types.Stylesheet, theme: u32, accent: u32)
         if (tree as u64) == 0 or (sheet as u64) == 0 or tree.root < 0 then
             return
@@ -1843,25 +1854,26 @@ region text
         tree.theme = theme
         tree.accent = accent
 
-        local stack: [64]i32
-        local sp: u32 = 0
-        stack[0] = tree.root
-        sp = 1
-
-        while sp > 0 do
-            sp -= 1
-            local id: i32 = stack[sp as u64]
-            resolve_node(tree, sheet, id, theme, accent)
-            // Push children in reverse so first_child is resolved first
-            local n: *const types.Node = types.node_const(tree, id)
-            local c: i32 = n.last_child
-            while c >= 0 do
-                if sp < 64 then
-                    stack[sp as u64] = c
-                    sp += 1
+        local hidden_h: u32 = types.hash_bytes("hidden", 6)
+        local cur: i32 = tree.root
+        while cur >= 0 do
+            resolve_node(tree, sheet, cur, theme, accent, hidden_h)
+            local n: *const types.Node = types.node_const(tree, cur)
+            if n.first_child >= 0 then
+                cur = n.first_child
+            else
+                while cur >= 0 do
+                    if cur == tree.root then
+                        cur = -1
+                        break
+                    end
+                    local cn: *const types.Node = types.node_const(tree, cur)
+                    if cn.next_sibling >= 0 then
+                        cur = cn.next_sibling
+                        break
+                    end
+                    cur = cn.parent
                 end
-                local ch: *const types.Node = types.node_const(tree, c)
-                c = ch.prev_sibling
             end
         end
     end

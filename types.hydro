@@ -18,6 +18,7 @@ extern "asm" function _gfx_accent_shade(accent_id: u32, shade_idx: u32): u32
 extern "asm" function _gfx_lerp_rgb(c0: u32, c1: u32, t_u16: u32): u32
 extern "asm" function _gfx_draw_rounded(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
 extern "asm" function _gfx_draw_bordered(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
+extern "asm" function _gfx_draw_bordered_ex(s: *blit.BlitSurface, spec: *surf.CornerBoxSpec)
 extern "asm" function _gfx_draw_shadow(s: *blit.BlitSurface, spec: *effects.ShadowSpec)
 extern "asm" function _gfx_line_metrics(svc: *font.Service, face: u32, ppem_q6: u32, out_m: *font.LineMetrics): u64
 extern "asm" function _gfx_measure_text(svc: *font.Service, params: *font.DrawParams, ptr: *const u8, len: u64): i32
@@ -63,6 +64,12 @@ contract _gfx_draw_rounded
     stack_net 0
 end
 contract _gfx_draw_bordered
+    inputs    abi.arg0, abi.arg1
+    outputs   none
+    clobbers  abi.volatile_gp, flags
+    stack_net 0
+end
+contract _gfx_draw_bordered_ex
     inputs    abi.arg0, abi.arg1
     outputs   none
     clobbers  abi.volatile_gp, flags
@@ -210,6 +217,16 @@ export const WFLAG_DIRTY: u8         = 0x10
 export const WFLAG_CUSTOM_SPLIT: u8  = 0x20
 export const WFLAG_ROW_DIR: u8       = 0x40
 export const WFLAG_HAS_BORDER: u8    = 0x80
+
+// ComputedStyle explicit declaration flags
+export const SFLAG_SHRINK_SET: u32     = 0x01
+export const SFLAG_TEXT_ALIGN_SET: u32 = 0x02
+export const SFLAG_JUSTIFY_SET: u32    = 0x04
+
+// Decoded media attachment kinds for <vector>
+export const MEDIA_KIND_NONE: u32 = 0
+export const MEDIA_KIND_GVEC: u32 = 1
+export const MEDIA_KIND_PNG: u32  = 2
 
 // CSS enum encodings
 export const DISPLAY_FLEX: u8   = 0
@@ -497,6 +514,7 @@ export struct ComputedStyle
     shadow1_dy:      i32
     shadow1_blur:    i32
     shadow1_color:   u32
+    style_flags:     u32
     grid_cols:       [16]GridTrack
 end
 
@@ -544,6 +562,8 @@ export struct Node
     attr_gap:      i32
     scroll_y:      i32
     content_h:     i32
+    scroll_x:      i32
+    content_w:     i32
     pref_w:        i32
     pref_h:        i32
     box_pt:        Rect
@@ -636,6 +656,12 @@ export struct PaintContext
     scratch_len: u64
     vector_src:  *const u8
     vector_len:  u64
+    media_data:  *const u8
+    media_len:   u64
+    media_kind:  u32
+    media_w:     u32
+    media_h:     u32
+    media_node:  i32
 end
 
 export struct MenuItem
@@ -648,12 +674,12 @@ export struct MenuItem
     cb_len:       u8
     id_len:       u8
     label:        [40]u8
-    icon:         [32]u8
+    icon:         [48]u8
     shortcut:     [16]u8
     callback:     [48]u8
     item_id:      [32]u8
 end
-const assert(sizeof(MenuItem) == 176)
+const assert(sizeof(MenuItem) == 192)
 
 export struct MenuItemSpec
     kind:         u8
@@ -861,6 +887,11 @@ _gfx_draw_bordered:
         tail_invoke surf.draw_bordered_box
     end
 align 4
+_gfx_draw_bordered_ex:
+    do
+        tail_invoke surf.draw_bordered_box_ex
+    end
+align 4
 _gfx_draw_shadow:
     do
         tail_invoke effects.draw_elevation_shadow
@@ -918,6 +949,10 @@ _gfx_vec_render:
 
     export function gfx_draw_bordered(s: *blit.BlitSurface, spec: *surf.RoundedBoxSpec)
         _gfx_draw_bordered(s, spec)
+    end
+
+    export function gfx_draw_bordered_ex(s: *blit.BlitSurface, spec: *surf.CornerBoxSpec)
+        _gfx_draw_bordered_ex(s, spec)
     end
 
     export function gfx_draw_shadow(s: *blit.BlitSurface, spec: *effects.ShadowSpec)
@@ -1270,6 +1305,7 @@ _gfx_vec_render:
         st.shadow1_dy = 0
         st.shadow1_blur = 0
         st.shadow1_color = 0
+        st.style_flags = 0
     end
 
     // Record a dirty physical rectangle (inflated by 4px for focus rings / AA edges)
@@ -1404,6 +1440,8 @@ _gfx_vec_render:
         n.attr_gap = 0
         n.scroll_y = 0
         n.content_h = 0
+        n.scroll_x = 0
+        n.content_w = 0
         n.pref_w = 0
         n.pref_h = 0
         n.box_pt.x = 0
@@ -1447,6 +1485,17 @@ _gfx_vec_render:
             return
         end
         local n: *Node = node_ptr(tree, node_id)
+        n.scroll_y = 0
+        n.content_h = 0
+        n.scroll_x = 0
+        n.content_w = 0
+        if n.parent >= 0 and (n.parent as u32) < tree.node_count then
+            local p: *Node = node_ptr(tree, n.parent)
+            if p.tag == Tag.ScrollView or p.style.overflow == OVERFLOW_SCROLL then
+                p.scroll_y = 0
+                p.scroll_x = 0
+            end
+        end
         local q_head: i32 = n.first_child
         local q_tail: i32 = n.last_child
         n.first_child = -1
@@ -1727,7 +1776,7 @@ _gfx_vec_render:
         if (spec.flags & MENU_FLAG_DISABLED) ~= 0 then it.disabled = 1 else it.disabled = 0 end
         if (spec.flags & MENU_FLAG_DESTRUCTIVE) ~= 0 then it.destructive = 1 else it.destructive = 0 end
         it.label_len = copy_clamped(&it.label[0], 40, spec.label_ptr, spec.label_len)
-        it.icon_len = copy_clamped(&it.icon[0], 32, spec.icon_ptr, spec.icon_len)
+        it.icon_len = copy_clamped(&it.icon[0], 48, spec.icon_ptr, spec.icon_len)
         it.shortcut_len = copy_clamped(&it.shortcut[0], 16, spec.shortcut_ptr, spec.shortcut_len)
         it.cb_len = copy_clamped(&it.callback[0], 48, spec.cb_ptr, spec.cb_len)
         it.id_len = copy_clamped(&it.item_id[0], 32, spec.id_ptr, spec.id_len)
