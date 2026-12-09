@@ -1225,7 +1225,7 @@ draw_text_in_rect:
             a3 := t0
             t0 = mem64[stack + frame.l28]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             t0 = 0
             mem64[stack + frame.l29] = t0
             t0 = mem64[stack + frame.l1]
@@ -1868,7 +1868,7 @@ draw_text_in_rect:
             a3 := t0
             t0 = mem64[stack + frame.l24]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
         .ret:
         end
         ret
@@ -3284,7 +3284,7 @@ paint_box_chrome:
             a3 := t0
             t0 = mem64[stack + frame.l52]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             t0 = mem64[stack + frame.l1]
             t0 = mem64[t0]
             a0 := t0
@@ -3470,7 +3470,7 @@ paint_box_chrome:
             a3 := t0
             t0 = mem64[stack + frame.l48]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             end
             end
             end
@@ -5230,7 +5230,7 @@ paint_widget_content:
             t0 += 84
             t0 = mem32[t0]
             a4 := t0
-            invoke blit.blit_surface_init
+            invoke blit.surface_init
             t0 := r0
             addr_stack @t0, frame.l35
             mem64[stack + frame.e0] = t0
@@ -5292,7 +5292,7 @@ paint_widget_content:
             a1 := t0
             addr_stack @t0, frame.l35
             a2 := t0
-            invoke blit.blit_scaled_bilinear_premul
+            invoke blit.scale_bilinear
             else
             t0 := r_s0
             t0 += 80
@@ -9019,7 +9019,7 @@ paint_widget_content:
             a3 := t0
             t0 = mem64[stack + frame.l139]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             addr_stack @t0, frame.l140
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l118]
@@ -9080,7 +9080,7 @@ paint_widget_content:
             a3 := t0
             t0 = mem64[stack + frame.l135]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             end
             else
             t0 := r_s1
@@ -14679,7 +14679,7 @@ paint_overlay_chooser:
             a3 := t0
             t0 = mem64[stack + frame.l47]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             t0 := r_s1
             t0 += 12
             t0 = mem32[t0]
@@ -15430,7 +15430,7 @@ paint_overlay_chooser:
             a3 := t0
             t0 = mem64[stack + frame.l43]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             end
             t0 := r_s1
             t0 += 88
@@ -16785,7 +16785,7 @@ paint:
             a1 = mem64[stack + frame.e1]
             a2 = mem64[stack + frame.e2]
             a3 = mem64[stack + frame.e3]
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             end
             t0 := r_s1
             t0 += 1
@@ -16885,7 +16885,7 @@ paint:
             t0 += t1
             t0 = smem32[t0]
             a4 := t0
-            invoke blit.blit_set_clip
+            invoke blit.set_clip
             addr_stack @t0, frame.l7
             mem64[stack + frame.e0] = t0
             t0 := r_s1

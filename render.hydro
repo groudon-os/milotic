@@ -199,7 +199,7 @@ region text
         if nx0 >= nx1 or ny0 >= ny1 then
             return
         end
-        blit.blit_set_clip(ctx.surface, nx0, ny0, nx1, ny1)
+        blit.set_clip(ctx.surface, nx0, ny0, nx1, ny1)
 
         local has_nl: bool = false
         if st.text_overflow == types.TEXT_WRAP then
@@ -291,7 +291,7 @@ region text
             end
         end
 
-        blit.blit_set_clip(ctx.surface, old_x0, old_y0, old_x1, old_y1)
+        blit.set_clip(ctx.surface, old_x0, old_y0, old_x1, old_y1)
     end
 
     // Format signed i32 as decimal string into caller buffer; returns byte length
@@ -511,7 +511,7 @@ region text
                 local nx1: i32 = i32_min(ox1, bx + bw)
                 local ny1: i32 = i32_min(oy1, by + bh)
                 if nx1 > nx0 and ny1 > ny0 then
-                    blit.blit_set_clip(ctx.surface, nx0, ny0, nx1, ny1)
+                    blit.set_clip(ctx.surface, nx0, ny0, nx1, ny1)
                     fill_solid_rect(ctx.surface, nx0, ny0, nx1 - nx0, ny1 - ny0, cb_c0)
                     local tile_px: i32 = i32_max(1, types.gfx_scale_q16(8, sc))
                     local ty: i32 = 0
@@ -537,7 +537,7 @@ region text
                         ty += tile_px
                         row_i += 1
                     end
-                    blit.blit_set_clip(ctx.surface, ox0, oy0, ox1, oy1)
+                    blit.set_clip(ctx.surface, ox0, oy0, ox1, oy1)
                 end
             end
         end
@@ -766,7 +766,7 @@ region text
                     local dx: i32 = ix + ((iw - dw) >> 1)
                     local dy: i32 = iy + ((ih - dh) >> 1)
                     local src_surf: blit.BlitSurface
-                    blit.blit_surface_init(&src_surf, ctx.media_data as *u32, ctx.media_w, ctx.media_h, ctx.media_w)
+                    blit.surface_init(&src_surf, ctx.media_data as *u32, ctx.media_w, ctx.media_h, ctx.media_w)
                     local op_s: blit.BlitScaleOp
                     op_s.sx = 0
                     op_s.sy = 0
@@ -776,7 +776,7 @@ region text
                     op_s.dy = dy
                     op_s.dw = dw as u32
                     op_s.dh = dh as u32
-                    blit.blit_scaled_bilinear_premul(ctx.surface, &src_surf, &op_s)
+                    blit.scale_bilinear(ctx.surface, &src_surf, &op_s)
                 elseif ctx.media_kind == types.MEDIA_KIND_GVEC and (ctx.media_data as u64) ~= 0 and ctx.media_len > 0 and (ctx.scratch as u64) ~= 0 and (ctx.media_node < 0 or ctx.media_node == node_id) then
                     local vspec: vec.RenderSpec
                     vspec.src_ptr = ctx.media_data as u64
@@ -1266,12 +1266,12 @@ region text
                 local nx1: i32 = i32_min(ox1, tx + tw)
                 local ny1: i32 = i32_min(oy1, py + ph)
                 if nx1 > nx0 and ny1 > ny0 then
-                    blit.blit_set_clip(ctx.surface, nx0, ny0, nx1, ny1)
+                    blit.set_clip(ctx.surface, nx0, ny0, nx1, ny1)
                     local ts: TextDrawSpec
                     make_text_spec(&ts, text_x0, py, i32_max(tw, (tx + tw) - text_x0), ph, fg)
                     ts.scale_q16 = sc
                     draw_text_in_rect(ctx, st, vptr, n.value.len as u64, &ts)
-                    blit.blit_set_clip(ctx.surface, ox0, oy0, ox1, oy1)
+                    blit.set_clip(ctx.surface, ox0, oy0, ox1, oy1)
                 end
             elseif n.placeholder.len > 0 then
                 local pptr: *const u8 = types.span_ptr(tree, &n.placeholder)
@@ -2131,7 +2131,7 @@ region text
         local cx1: i32 = i32_min(ox1, lx + lw - 1)
         local cy1: i32 = i32_min(oy1, ly + lh - 1)
         if cx1 > cx0 and cy1 > cy0 then
-            blit.blit_set_clip(ctx.surface, cx0, cy0, cx1, cy1)
+            blit.set_clip(ctx.surface, cx0, cy0, cx1, cy1)
 
             if fc.entry_count == 0 then
                 local ets: TextDrawSpec
@@ -2227,7 +2227,7 @@ region text
                 end
             end
 
-            blit.blit_set_clip(ctx.surface, ox0, oy0, ox1, oy1)
+            blit.set_clip(ctx.surface, ox0, oy0, ox1, oy1)
         end
 
         // 6. Bottom bar: Filename TextField + Cancel + Open/Save Suggested button
@@ -2420,7 +2420,7 @@ region text
                             local ny0: i32 = i32_max(oy0, n.box_px.y)
                             local nx1: i32 = i32_min(ox1, n.box_px.x + n.box_px.w)
                             local ny1: i32 = i32_min(oy1, n.box_px.y + n.box_px.h)
-                            blit.blit_set_clip(ctx.surface, nx0, ny0, i32_max(nx0, nx1), i32_max(ny0, ny1))
+                            blit.set_clip(ctx.surface, nx0, ny0, i32_max(nx0, nx1), i32_max(ny0, ny1))
                         end
                         depth += 1
                         cur = n.first_child
@@ -2441,7 +2441,7 @@ region text
                     if depth > 0 then
                         depth -= 1
                         if clip_pushed[depth as u64] ~= 0 then
-                            blit.blit_set_clip(ctx.surface, clip_x0[depth as u64], clip_y0[depth as u64], clip_x1[depth as u64], clip_y1[depth as u64])
+                            blit.set_clip(ctx.surface, clip_x0[depth as u64], clip_y0[depth as u64], clip_x1[depth as u64], clip_y1[depth as u64])
                             clip_pushed[depth as u64] = 0
                         end
                     end
