@@ -6062,17 +6062,6 @@ set_text_value:
             mem32[t1] = t0
             t0 := r_s0
             t0 += 152
-            t0 = mem32[t0]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t0 += 80
-            t0 += 4
-            t0 = mem32[t0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >u t1 then
-            t0 := r_s0
-            t0 += 152
             mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 80
@@ -6080,7 +6069,6 @@ set_text_value:
             t0 = mem32[t0]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
-            end
             t0 := r_s0
             t0 += 156
             mem64[stack + frame.e0] = t0
@@ -7790,7 +7778,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_6100
+            addr.near @t0, _hstr_6092
             a2 := t0
             t0 = 6
             a3 := t0
@@ -7859,7 +7847,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_6142
+            addr.near @t0, _hstr_6134
             a2 := t0
             t0 = 2
             a3 := t0
@@ -10190,8 +10178,8 @@ _hstr_3003:
     byte 118, 101, 99, 116, 111, 114, 0
 _hstr_3021:
     byte 119, 105, 110, 100, 111, 119, 0
-_hstr_6100:
+_hstr_6092:
     byte 67, 97, 110, 99, 101, 108, 0
-_hstr_6142:
+_hstr_6134:
     byte 79, 75, 0
 end

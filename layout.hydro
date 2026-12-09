@@ -452,24 +452,28 @@ region text
             if c0 >= 0 then
                 c1 = types.node_const(tree, c0).next_sibling
             end
+            local vis0: bool = (c0 >= 0) and (types.node_const(tree, c0).style.display ~= types.DISPLAY_NONE)
+            local vis1: bool = (c1 >= 0) and (types.node_const(tree, c1).style.display ~= types.DISPLAY_NONE)
             local w0: i32 = 0
             local h0: i32 = 0
             local w1: i32 = 0
             local h1: i32 = 0
-            if c0 >= 0 then
+            if vis0 then
                 w0 = types.node_const(tree, c0).pref_w
                 h0 = types.node_const(tree, c0).pref_h
             end
-            if c1 >= 0 then
+            if vis1 then
                 w1 = types.node_const(tree, c1).pref_w
                 h1 = types.node_const(tree, c1).pref_h
             end
+            local div: i32 = 0
+            if vis0 and vis1 then div = 1 end
             if st.direction == types.DIR_ROW then
-                content_w = w0 + w1 + 1
+                content_w = w0 + w1 + div
                 content_h = i32_max(h0, h1)
             else
                 content_w = i32_max(w0, w1)
-                content_h = h0 + h1 + 1
+                content_h = h0 + h1 + div
             end
 
         elseif st.display == types.DISPLAY_GRID then
@@ -821,15 +825,28 @@ region text
         if c0 < 0 then return end
         local c1: i32 = types.node_const(tree, c0).next_sibling
 
+        local vis0: bool = (types.node_const(tree, c0).style.display ~= types.DISPLAY_NONE)
+        local vis1: bool = (c1 >= 0) and (types.node_const(tree, c1).style.display ~= types.DISPLAY_NONE)
+
+        if (not vis0) and (not vis1) then
+            hide_subtree(tree, c0)
+            if c1 >= 0 then hide_subtree(tree, c1) end
+            return
+        elseif vis0 and (not vis1) then
+            assign_rect(tree, c0, ix, iy, iw, ih)
+            if c1 >= 0 then hide_subtree(tree, c1) end
+            return
+        elseif (not vis0) and vis1 then
+            hide_subtree(tree, c0)
+            assign_rect(tree, c1, ix, iy, iw, ih)
+            return
+        end
+
         local is_row: bool = (n.style.direction == types.DIR_ROW)
         local split: i32 = n.num_val
         if split <= 0 then split = 220 end
 
         if is_row then
-            if c1 < 0 then
-                assign_rect(tree, c0, ix, iy, iw, ih)
-                return
-            end
             if (n.widget_flags & types.WFLAG_CUSTOM_SPLIT) == 0 then
                 local ch0: *const types.Node = types.node_const(tree, c0)
                 if ch0.style.width.kind == types.LEN_PT then
@@ -843,10 +860,6 @@ region text
             assign_rect(tree, c0, ix, iy, split, ih)
             assign_rect(tree, c1, ix + split + 1, iy, i32_max(0, iw - split - 1), ih)
         else
-            if c1 < 0 then
-                assign_rect(tree, c0, ix, iy, iw, ih)
-                return
-            end
             if split > ih - 48 then split = i32_max(48, ih >> 1) end
             assign_rect(tree, c0, ix, iy, iw, split)
             assign_rect(tree, c1, ix, iy + split + 1, iw, i32_max(0, ih - split - 1))

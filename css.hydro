@@ -46,6 +46,7 @@ const TOK_TOAST_BG: u8           = 37
 const TOK_TOAST_TEXT: u8         = 38
 const TOK_SHADOW_SUBTLE: u8      = 39
 const TOK_SHADOW_ELEVATED: u8    = 40
+const TOK_ACCENT_ON_FILL: u8     = 41
 
 struct CssParser
     src:      *const u8
@@ -193,6 +194,7 @@ region text
             if types.bytes_equal(ptr, len, "accent-text", 11) then return TOK_ACCENT_TEXT end
             if types.bytes_equal(ptr, len, "accent-focus", 12) then return TOK_ACCENT_FOCUS end
             if types.bytes_equal(ptr, len, "accent-border", 13) then return TOK_ACCENT_BORDER end
+            if types.bytes_equal(ptr, len, "accent-on-fill", 14) then return TOK_ACCENT_ON_FILL end
             if types.bytes_equal(ptr, len, "active-tint", 11) then return TOK_ACTIVE_TINT end
         elseif b0 == 'b' then
             if types.bytes_equal(ptr, len, "border-subtle", 13) then return TOK_BORDER_SUBTLE end
@@ -269,6 +271,11 @@ region text
         elseif tok_id == TOK_ACCENT_FOCUS then
             local c: u32 = types.gfx_accent_shade(accent, color.SHADE_500 as u32)
             return (c & 0x00FFFFFF) | 0x80000000
+        elseif tok_id == TOK_ACCENT_ON_FILL then
+            if accent == (color.ACCENT_YELLOW as u32) then
+                return 0xFF2B1F00
+            end
+            return 0xFFFFFFFF
         elseif tok_id == TOK_WINDOW_BG then
             if dark then return 0xFF333333 end
             return 0xFFFAFAFA

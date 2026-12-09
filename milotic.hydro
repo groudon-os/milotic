@@ -682,16 +682,20 @@ region text
                 local c0: i32 = n.first_child
                 if c0 >= 0 then
                     local ch0: *const types.Node = types.node_const(tree, c0)
-                    if ch0.next_sibling >= 0 and point_in_rect(x_pt, y_pt, &n.box_pt) then
-                        if n.style.direction == types.DIR_ROW then
-                            local div_x: i32 = ch0.box_pt.x + ch0.box_pt.w
-                            if x_pt >= div_x - 3 and x_pt <= div_x + 3 then
-                                return i as i32
-                            end
-                        else
-                            local div_y: i32 = ch0.box_pt.y + ch0.box_pt.h
-                            if y_pt >= div_y - 3 and y_pt <= div_y + 3 then
-                                return i as i32
+                    local c1: i32 = ch0.next_sibling
+                    if c1 >= 0 and ch0.style.display ~= types.DISPLAY_NONE and (ch0.widget_flags & types.WFLAG_HIDDEN) == 0 then
+                        local ch1: *const types.Node = types.node_const(tree, c1)
+                        if ch1.style.display ~= types.DISPLAY_NONE and (ch1.widget_flags & types.WFLAG_HIDDEN) == 0 and point_in_rect(x_pt, y_pt, &n.box_pt) then
+                            if n.style.direction == types.DIR_ROW then
+                                local div_x: i32 = ch0.box_pt.x + ch0.box_pt.w
+                                if x_pt >= div_x - 3 and x_pt <= div_x + 3 then
+                                    return i as i32
+                                end
+                            else
+                                local div_y: i32 = ch0.box_pt.y + ch0.box_pt.h
+                                if y_pt >= div_y - 3 and y_pt <= div_y + 3 then
+                                    return i as i32
+                                end
                             end
                         end
                     end
@@ -970,7 +974,6 @@ region text
         if tree.focused_id >= 0 and (tree.focused_id as u32) < tree.node_count then
             local old: *types.Node = types.node_ptr(tree, tree.focused_id)
             old.state_flags &= (~types.STATE_FOCUS)
-            old.sel_anchor = -1
             types.mark_dirty(tree, tree.focused_id)
         end
         tree.focused_id = new_id
@@ -983,6 +986,29 @@ region text
             end
             types.mark_dirty(tree, new_id)
         end
+    end
+
+    // Focus a node while preserving its current caret_pos & sel_anchor (used by keypad/toolbar text edits)
+    export function focus_keep_caret(tree: *types.Tree, node_id: i32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        local nw: *types.Node = types.node_ptr(tree, node_id)
+        if nw.tag == types.Tag.None or (nw.state_flags & types.STATE_DISABLED) ~= 0 then
+            return
+        end
+        if tree.focused_id == node_id then
+            nw.state_flags |= types.STATE_FOCUS
+            return
+        end
+        if tree.focused_id >= 0 and (tree.focused_id as u32) < tree.node_count then
+            local old: *types.Node = types.node_ptr(tree, tree.focused_id)
+            old.state_flags &= (~types.STATE_FOCUS)
+            types.mark_dirty(tree, tree.focused_id)
+        end
+        tree.focused_id = node_id
+        nw.state_flags |= types.STATE_FOCUS
+        types.mark_dirty(tree, node_id)
     end
 
     function update_slider_from_x(tree: *types.Tree, node_id: i32, x_pt: i32): u32
@@ -1038,6 +1064,51 @@ region text
     // TextField / SearchField Editing, Selection & Clipboard Helpers
     // ========================================================================
 
+    function utf8_prev_pos(ptr: *const u8, pos: u32): u32
+        if pos == 0 then return 0 end
+        local p: u32 = pos - 1
+        while p > 0 and (ptr[p as u64] & 0xC0) == 0x80 do
+            p -= 1
+        end
+        return p
+    end
+
+    function utf8_next_pos(ptr: *const u8, pos: u32, len: u32): u32
+        if pos >= len then return len end
+        local p: u32 = pos + 1
+        while p < len and (ptr[p as u64] & 0xC0) == 0x80 do
+            p += 1
+        end
+        return p
+    end
+
+    function utf8_encode_cp(cp: u32, out_buf: *u8): u64
+        if cp < 32 or cp == 127 or cp > 0x10FFFF then
+            return 0
+        end
+        if cp >= 0xD800 and cp <= 0xDFFF then
+            return 0
+        end
+        if cp < 0x80 then
+            out_buf[0] = cp as u8
+            return 1
+        elseif cp < 0x800 then
+            out_buf[0] = (0xC0 | (cp >> 6)) as u8
+            out_buf[1] = (0x80 | (cp & 0x3F)) as u8
+            return 2
+        elseif cp < 0x10000 then
+            out_buf[0] = (0xE0 | (cp >> 12)) as u8
+            out_buf[1] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+            out_buf[2] = (0x80 | (cp & 0x3F)) as u8
+            return 3
+        end
+        out_buf[0] = (0xF0 | (cp >> 18)) as u8
+        out_buf[1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
+        out_buf[2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+        out_buf[3] = (0x80 | (cp & 0x3F)) as u8
+        return 4
+    end
+
     function text_selection_range(n: *const types.Node): (u32, u32)
         local c: u32 = n.caret_pos
         if c > n.value.len then c = n.value.len end
@@ -1073,7 +1144,7 @@ region text
         end
         for i in 0 ..< ins_len do
             local ch: u8 = ins_ptr[i]
-            if ch >= 32 and ch < 127 then
+            if (ch >= 32 and ch < 127) or ch >= 128 then
                 dst[p] = ch
                 p += 1
             end
@@ -1089,6 +1160,109 @@ region text
         fn.sel_anchor = -1
         types.mark_dirty(tree, fid)
         return true
+    end
+
+    // Insert UTF-8 text at caret (replacing active selection) on a TextField / SearchField
+    export function text_insert(tree: *types.Tree, node_id: i32, ptr: *const u8, len: u64): bool
+        if node_id < 0 or (node_id as u32) >= tree.node_count or (ptr as u64) == 0 then
+            return false
+        end
+        local fn: *types.Node = types.node_ptr(tree, node_id)
+        if (fn.tag ~= types.Tag.TextField and fn.tag ~= types.Tag.SearchField) or (fn.state_flags & types.STATE_DISABLED) ~= 0 then
+            return false
+        end
+        local lo, hi = text_selection_range(fn)
+        return text_replace_range(tree, node_id, lo, hi, ptr, len)
+    end
+
+    // Wrap active selection with prefix..sel..suffix (caret after suffix),
+    // or insert prefix..suffix at caret with caret placed between prefix and suffix when no selection.
+    export function text_wrap(tree: *types.Tree, node_id: i32, pre_ptr: *const u8, pre_len: u64, suf_ptr: *const u8, suf_len: u64): bool
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return false
+        end
+        local fn: *types.Node = types.node_ptr(tree, node_id)
+        if (fn.tag ~= types.Tag.TextField and fn.tag ~= types.Tag.SearchField) or (fn.state_flags & types.STATE_DISABLED) ~= 0 then
+            return false
+        end
+        local lo, hi = text_selection_range(fn)
+        local old_len: u32 = fn.value.len
+        local sel_len: u32 = hi - lo
+        local tail_len: u32 = old_len - hi
+        local eff_pre: u64 = 0
+        if (pre_ptr as u64) ~= 0 then eff_pre = pre_len end
+        local eff_suf: u64 = 0
+        if (suf_ptr as u64) ~= 0 then eff_suf = suf_len end
+        local needed: u64 = (lo as u64) + eff_pre + (sel_len as u64) + eff_suf + (tail_len as u64)
+        if (tree.str_used as u64) + needed > (tree.str_cap as u64) then
+            return false
+        end
+
+        local new_off: u32 = tree.str_used
+        local dst: *u8 = ((tree.strings as u64) + (new_off as u64)) as *u8
+        local src: *const u8 = types.span_ptr(tree, &fn.value)
+        local p: u64 = 0
+        for i in 0 ..< (lo as u64) do
+            dst[p] = src[i]
+            p += 1
+        end
+        local pre_w: u32 = 0
+        for i in 0 ..< eff_pre do
+            local ch: u8 = pre_ptr[i]
+            if (ch >= 32 and ch < 127) or ch >= 128 then
+                dst[p] = ch
+                p += 1
+                pre_w += 1
+            end
+        end
+        for i in (lo as u64) ..< (hi as u64) do
+            dst[p] = src[i]
+            p += 1
+        end
+        local suf_w: u32 = 0
+        for i in 0 ..< eff_suf do
+            local ch: u8 = suf_ptr[i]
+            if (ch >= 32 and ch < 127) or ch >= 128 then
+                dst[p] = ch
+                p += 1
+                suf_w += 1
+            end
+        end
+        for i in (hi as u64) ..< (old_len as u64) do
+            dst[p] = src[i]
+            p += 1
+        end
+
+        tree.str_used = new_off + (p as u32)
+        fn.value.off = new_off
+        fn.value.len = p as u32
+        if sel_len > 0 then
+            fn.caret_pos = lo + pre_w + sel_len + suf_w
+        else
+            fn.caret_pos = lo + pre_w
+        end
+        fn.sel_anchor = -1
+        types.mark_dirty(tree, node_id)
+        return true
+    end
+
+    // Delete active selection or 1 UTF-8 codepoint before caret on a TextField / SearchField
+    export function text_backspace(tree: *types.Tree, node_id: i32): bool
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return false
+        end
+        local fn: *types.Node = types.node_ptr(tree, node_id)
+        if (fn.tag ~= types.Tag.TextField and fn.tag ~= types.Tag.SearchField) or (fn.state_flags & types.STATE_DISABLED) ~= 0 then
+            return false
+        end
+        local lo, hi = text_selection_range(fn)
+        if hi > lo then
+            return text_replace_range(tree, node_id, lo, hi, "" as *const u8, 0)
+        elseif fn.caret_pos > 0 then
+            local del_lo: u32 = utf8_prev_pos(types.span_ptr(tree, &fn.value), fn.caret_pos)
+            return text_replace_range(tree, node_id, del_lo, fn.caret_pos, "" as *const u8, 0)
+        end
+        return false
     end
 
     // Paste UTF-8/ASCII text into currently focused TextField or SearchField
@@ -1859,13 +2033,15 @@ region text
                     elseif hid_code == HID_LEFT then
                         if shift then
                             if fn.sel_anchor < 0 then fn.sel_anchor = fn.caret_pos as i32 end
-                            if fn.caret_pos > 0 then fn.caret_pos -= 1 end
+                            if fn.caret_pos > 0 then
+                                fn.caret_pos = utf8_prev_pos(types.span_ptr(tree, &fn.value), fn.caret_pos)
+                            end
                         else
                             local lo, hi = text_selection_range(fn)
                             if hi > lo then
                                 fn.caret_pos = lo
                             elseif fn.caret_pos > 0 then
-                                fn.caret_pos -= 1
+                                fn.caret_pos = utf8_prev_pos(types.span_ptr(tree, &fn.value), fn.caret_pos)
                             end
                             fn.sel_anchor = -1
                         end
@@ -1874,13 +2050,15 @@ region text
                     elseif hid_code == HID_RIGHT then
                         if shift then
                             if fn.sel_anchor < 0 then fn.sel_anchor = fn.caret_pos as i32 end
-                            if fn.caret_pos < fn.value.len then fn.caret_pos += 1 end
+                            if fn.caret_pos < fn.value.len then
+                                fn.caret_pos = utf8_next_pos(types.span_ptr(tree, &fn.value), fn.caret_pos, fn.value.len)
+                            end
                         else
                             local lo, hi = text_selection_range(fn)
                             if hi > lo then
                                 fn.caret_pos = hi
                             elseif fn.caret_pos < fn.value.len then
-                                fn.caret_pos += 1
+                                fn.caret_pos = utf8_next_pos(types.span_ptr(tree, &fn.value), fn.caret_pos, fn.value.len)
                             end
                             fn.sel_anchor = -1
                         end
@@ -1911,7 +2089,7 @@ region text
                                 return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
                             end
                         elseif fn.caret_pos > 0 then
-                            local del_lo: u32 = fn.caret_pos - 1
+                            local del_lo: u32 = utf8_prev_pos(types.span_ptr(tree, &fn.value), fn.caret_pos)
                             if text_replace_range(tree, fid, del_lo, fn.caret_pos, "" as *const u8, 0) then
                                 return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
                             end
@@ -1924,16 +2102,20 @@ region text
                                 return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
                             end
                         elseif fn.caret_pos < fn.value.len then
-                            if text_replace_range(tree, fid, fn.caret_pos, fn.caret_pos + 1, "" as *const u8, 0) then
+                            local del_hi: u32 = utf8_next_pos(types.span_ptr(tree, &fn.value), fn.caret_pos, fn.value.len)
+                            if text_replace_range(tree, fid, fn.caret_pos, del_hi, "" as *const u8, 0) then
                                 return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
                             end
                         end
                         return types.EVENT_NONE
-                    elseif (not ctrl) and (modifiers & (MOD_ALT | MOD_SUPER)) == 0 and utf32 >= 32 and utf32 < 127 then
-                        local ch: u8 = utf32 as u8
-                        local lo, hi = text_selection_range(fn)
-                        if text_replace_range(tree, fid, lo, hi, &ch, 1) then
-                            return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
+                    elseif (not ctrl) and (modifiers & (MOD_ALT | MOD_SUPER)) == 0 and utf32 >= 32 and utf32 ~= 127 and utf32 <= 0x10FFFF then
+                        local ubuf: [4]u8
+                        local ulen: u64 = utf8_encode_cp(utf32, &ubuf[0])
+                        if ulen > 0 then
+                            local lo, hi = text_selection_range(fn)
+                            if text_replace_range(tree, fid, lo, hi, &ubuf[0], ulen) then
+                                return emit_event(tree, types.EVENT_INPUT, fid, fn.value.len as i32, 0)
+                            end
                         end
                         return types.EVENT_NONE
                     end
