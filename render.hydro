@@ -1163,7 +1163,7 @@ region text
 
     // Paint dark elementary hover tooltip pill inside overlay layer
     function paint_tooltip(tree: *const types.Tree, ctx: *const types.PaintContext, sc: u32)
-        if tree.menu.visible ~= 0 or tree.dialog.visible ~= 0 then
+        if tree.menu.visible ~= 0 or tree.dialog.visible ~= 0 or tree.chooser.visible ~= 0 then
             return
         end
         local tid: i32 = tree.tooltip_node_id
@@ -1296,6 +1296,14 @@ region text
         st_sc.font_weight = types.WEIGHT_REGULAR
 
         local cnt: u32 = tree.menu.item_count as u32
+        local has_icons: bool = false
+        for k in 0 ..< cnt do
+            if tree.menu.items[k as u64].icon_len > 0 then
+                has_icons = true
+                break
+            end
+        end
+
         for i in 0 ..< cnt do
             local it: *const types.MenuItem = &tree.menu.items[i as u64]
             local ir: types.Rect
@@ -1347,21 +1355,28 @@ region text
             end
 
             local pad_l: i32 = types.gfx_scale_q16(8, sc)
-            local isz: i32 = types.gfx_scale_q16(14, sc)
+            local isz: i32 = types.gfx_scale_q16(16, sc)
             local text_x: i32 = rx + pad_l
-            if it.icon_len > 0 then
-                local icr: types.Rect
-                make_rect(text_x, ry + ((rh - isz) >> 1), isz, isz, &icr)
-                draw_icon_named(ctx, &it.icon[0], it.icon_len as u64, &icr, fg)
+            if has_icons then
+                if it.icon_len > 0 then
+                    local icr: types.Rect
+                    make_rect(text_x, ry + ((rh - isz) >> 1), isz, isz, &icr)
+                    draw_icon_named(ctx, &it.icon[0], it.icon_len as u64, &icr, fg)
+                end
                 text_x += isz + types.gfx_scale_q16(8, sc)
             end
 
             local sc_reserve: i32 = 0
             if it.shortcut_len > 0 then
-                sc_reserve = types.gfx_scale_q16(54, sc)
-                local sc_fg: u32 = 0xFF777777
-                if dark then sc_fg = 0xFFA0A0A0 end
-                if is_hov then sc_fg = 0xD8FFFFFF end
+                local sc_pt: i32 = i32_max(54, ((it.shortcut_len as i32) * 7) + 10)
+                sc_reserve = types.gfx_scale_q16(sc_pt, sc)
+                local sc_fg: u32 = 0x8C262626
+                if dark then sc_fg = 0x8CF0F0F0 end
+                if it.disabled ~= 0 then
+                    if dark then sc_fg = 0x55707070 else sc_fg = 0x559A9A9A end
+                elseif is_hov then
+                    sc_fg = 0xCCFFFFFF
+                end
                 local sts: TextDrawSpec
                 make_text_spec(&sts, rx + rw - sc_reserve - pad_l, ry, sc_reserve, rh, sc_fg)
                 sts.scale_q16 = sc
@@ -1566,6 +1581,439 @@ region text
         draw_text_in_rect(ctx, &st_btn, &d.confirm_label[0], d.confirm_len as u64, &fts)
     end
 
+    // Paint centered elementary native File Chooser modal sheet
+    function paint_overlay_chooser(tree: *const types.Tree, ctx: *const types.PaintContext, sc: u32)
+        if tree.chooser.visible == 0 then
+            return
+        end
+        local fc: *const types.OverlayFileChooser = &tree.chooser
+        local dark: bool = (tree.theme == (color.THEME_DARK as u32))
+        local accent500: u32 = types.gfx_accent_shade(tree.accent, color.SHADE_500 as u32)
+        local accent700: u32 = types.gfx_accent_shade(tree.accent, color.SHADE_700 as u32)
+
+        // 1. Modal dim backdrop scrim
+        fill_solid_rect(ctx.surface, 0, 0, ctx.surface.width as i32, ctx.surface.height as i32, 0x66000000)
+
+        local bx: i32 = types.gfx_scale_q16(fc.box_pt.x, sc)
+        local by: i32 = types.gfx_scale_q16(fc.box_pt.y, sc)
+        local bw: i32 = types.gfx_scale_q16(fc.box_pt.w, sc)
+        local bh: i32 = types.gfx_scale_q16(fc.box_pt.h, sc)
+        local rad: i32 = types.gfx_scale_q16(8, sc)
+
+        // 2. Sheet elevation shadow & card
+        local sh: effects.ShadowSpec
+        sh.x = bx
+        sh.y = by
+        sh.width = bw
+        sh.height = bh
+        sh.corner_radius = rad
+        sh.offset_y = types.gfx_scale_min1(8, sc)
+        sh.spread = types.gfx_scale_min1(22, sc)
+        sh.alpha = 140
+        types.gfx_draw_shadow(ctx.surface, &sh)
+
+        local card: surf.RoundedBoxSpec
+        card.x = bx
+        card.y = by
+        card.width = bw
+        card.height = bh
+        card.radius_px = rad
+        card._pad = 0
+        if dark then
+            card.fill_top = 0xFF363636
+            card.fill_bottom = 0xFF2E2E2E
+            card.border_color = 0xA6000000
+            card.highlight_color = 0x22FFFFFF
+        else
+            card.fill_top = 0xFFFAFAFA
+            card.fill_bottom = 0xFFF2F2F2
+            card.border_color = 0x3A000000
+            card.highlight_color = 0xE0FFFFFF
+        end
+        types.gfx_draw_bordered(ctx.surface, &card)
+
+        local fg_pri: u32 = 0xFF262626
+        local fg_sec: u32 = 0xFF666666
+        local div_c: u32 = 0x22000000
+        if dark then
+            fg_pri = 0xFFF0F0F0
+            fg_sec = 0xFFB0B0B0
+            div_c = 0x2EFFFFFF
+        end
+
+        // 3. Top header bar: title ("Open File" / "Save File As")
+        local hdr_h: i32 = types.gfx_scale_q16(34, sc)
+        local st_title: types.ComputedStyle
+        types.reset_style(&st_title)
+        st_title.font_size = 14
+        st_title.font_weight = types.WEIGHT_SEMIBOLD
+        local tts: TextDrawSpec
+        make_text_spec(&tts, bx + types.gfx_scale_q16(14, sc), by, i32_max(0, bw - types.gfx_scale_q16(28, sc)), hdr_h, fg_pri)
+        tts.scale_q16 = sc
+        tts.align = types.TEXT_CENTER
+        if fc.mode == types.CHOOSER_MODE_SAVE then
+            draw_text_in_rect(ctx, &st_title, "Save File As", 12, &tts)
+        else
+            draw_text_in_rect(ctx, &st_title, "Open File", 9, &tts)
+        end
+        fill_solid_rect(ctx.surface, bx + 1, by + hdr_h, i32_max(0, bw - 2), types.gfx_scale_min1(1, sc), div_c)
+
+        // 4. Up parent folder button + Current Path bar
+        local ux: i32 = types.gfx_scale_q16(fc.up_rect_pt.x, sc)
+        local uy: i32 = types.gfx_scale_q16(fc.up_rect_pt.y, sc)
+        local uw: i32 = types.gfx_scale_q16(fc.up_rect_pt.w, sc)
+        local uh: i32 = types.gfx_scale_q16(fc.up_rect_pt.h, sc)
+        local at_root: bool = (fc.dir_len <= 1)
+
+        local ubtn: surf.RoundedBoxSpec
+        ubtn.x = ux
+        ubtn.y = uy
+        ubtn.width = uw
+        ubtn.height = uh
+        ubtn.radius_px = types.gfx_scale_q16(4, sc)
+        ubtn._pad = 0
+        if (not at_root) and fc.pressed_part == types.CHOOSER_HIT_UP then
+            if dark then ubtn.fill_top = 0xFF282828 else ubtn.fill_top = 0xFFDCDCDC end
+            ubtn.fill_bottom = ubtn.fill_top
+        elseif (not at_root) and fc.hovered_part == types.CHOOSER_HIT_UP then
+            if dark then ubtn.fill_top = 0xFF4F4F4F ubtn.fill_bottom = 0xFF424242 else ubtn.fill_top = 0xFFFFFFFF ubtn.fill_bottom = 0xFFF6F6F6 end
+        else
+            if dark then ubtn.fill_top = 0xFF444444 ubtn.fill_bottom = 0xFF393939 else ubtn.fill_top = 0xFFFFFFFF ubtn.fill_bottom = 0xFFEEEEEE end
+        end
+        if dark then ubtn.border_color = 0x73000000 ubtn.highlight_color = 0x18FFFFFF
+        else ubtn.border_color = 0x30000000 ubtn.highlight_color = 0xCCFFFFFF end
+        types.gfx_draw_bordered(ctx.surface, &ubtn)
+
+        local isz: i32 = types.gfx_scale_q16(16, sc)
+        local up_fg: u32 = fg_pri
+        if at_root then
+            if dark then up_fg = 0xFF6E6E6E else up_fg = 0xFFA0A0A0 end
+        end
+        local uir: types.Rect
+        make_rect(ux + ((uw - isz) >> 1), uy + ((uh - isz) >> 1), isz, isz, &uir)
+        if not draw_icon_named(ctx, "go-up-symbolic", 14, &uir, up_fg) then
+            local uts: TextDrawSpec
+            make_text_spec(&uts, ux, uy, uw, uh, up_fg)
+            uts.scale_q16 = sc
+            uts.align = types.TEXT_CENTER
+            draw_text_in_rect(ctx, &st_title, "^", 1, &uts)
+        end
+
+        // Path pill
+        local px_well: i32 = ux + uw + types.gfx_scale_q16(6, sc)
+        local pw_well: i32 = i32_max(0, (bx + bw - types.gfx_scale_q16(12, sc)) - px_well)
+        local pbox: surf.RoundedBoxSpec
+        pbox.x = px_well
+        pbox.y = uy
+        pbox.width = pw_well
+        pbox.height = uh
+        pbox.radius_px = types.gfx_scale_q16(4, sc)
+        pbox._pad = 0
+        if dark then
+            pbox.fill_top = 0xFF242424
+            pbox.fill_bottom = 0xFF242424
+            pbox.border_color = 0x60000000
+        else
+            pbox.fill_top = 0xFFFFFFFF
+            pbox.fill_bottom = 0xFFFFFFFF
+            pbox.border_color = 0x26000000
+        end
+        pbox.highlight_color = 0
+        types.gfx_draw_bordered(ctx.surface, &pbox)
+
+        local st_row: types.ComputedStyle
+        types.reset_style(&st_row)
+        st_row.font_size = 13
+        st_row.font_weight = types.WEIGHT_REGULAR
+        st_row.text_overflow = types.TEXT_ELLIPSIS
+
+        if fc.dir_len > 0 then
+            local pts: TextDrawSpec
+            make_text_spec(&pts, px_well + types.gfx_scale_q16(8, sc), uy, i32_max(0, pw_well - types.gfx_scale_q16(16, sc)), uh, fg_sec)
+            pts.scale_q16 = sc
+            draw_text_in_rect(ctx, &st_row, &fc.dir_path[0], fc.dir_len as u64, &pts)
+        end
+
+        // 5. Middle scrollable directory entry list
+        local lx: i32 = types.gfx_scale_q16(fc.list_rect_pt.x, sc)
+        local ly: i32 = types.gfx_scale_q16(fc.list_rect_pt.y, sc)
+        local lw: i32 = types.gfx_scale_q16(fc.list_rect_pt.w, sc)
+        local lh: i32 = types.gfx_scale_q16(fc.list_rect_pt.h, sc)
+
+        local lcard: surf.RoundedBoxSpec
+        lcard.x = lx
+        lcard.y = ly
+        lcard.width = lw
+        lcard.height = lh
+        lcard.radius_px = types.gfx_scale_q16(4, sc)
+        lcard._pad = 0
+        if dark then
+            lcard.fill_top = 0xFF262626
+            lcard.fill_bottom = 0xFF262626
+            lcard.border_color = 0x68000000
+        else
+            lcard.fill_top = 0xFFFFFFFF
+            lcard.fill_bottom = 0xFFFFFFFF
+            lcard.border_color = 0x28000000
+        end
+        lcard.highlight_color = 0
+        types.gfx_draw_bordered(ctx.surface, &lcard)
+
+        // Clip entries strictly to interior of list card
+        local ox0: i32 = ctx.surface.clip_x0
+        local oy0: i32 = ctx.surface.clip_y0
+        local ox1: i32 = ctx.surface.clip_x1
+        local oy1: i32 = ctx.surface.clip_y1
+        local cx0: i32 = i32_max(ox0, lx + 1)
+        local cy0: i32 = i32_max(oy0, ly + 1)
+        local cx1: i32 = i32_min(ox1, lx + lw - 1)
+        local cy1: i32 = i32_min(oy1, ly + lh - 1)
+        if cx1 > cx0 and cy1 > cy0 then
+            blit.blit_set_clip(ctx.surface, cx0, cy0, cx1, cy1)
+
+            if fc.entry_count == 0 then
+                local ets: TextDrawSpec
+                make_text_spec(&ets, lx, ly, lw, lh, fg_sec)
+                ets.scale_q16 = sc
+                ets.align = types.TEXT_CENTER
+                draw_text_in_rect(ctx, &st_row, "Empty folder", 12, &ets)
+            else
+                local row_h: i32 = types.gfx_scale_q16(types.CHOOSER_ROW_H_PT, sc)
+                local pad_x: i32 = types.gfx_scale_q16(8, sc)
+                local vis_rows: i32 = types.file_chooser_visible_rows(tree) + 1
+                local start_r: i32 = fc.scroll_row
+                if start_r < 0 then start_r = 0 end
+                local idx: i32 = start_r
+                local drawn: i32 = 0
+                while idx < (fc.entry_count as i32) and drawn < vis_rows do
+                    local ry: i32 = ly + (drawn * row_h)
+                    if ry >= ly + lh then break end
+                    local ent: *const types.FileChooserEntry = &fc.entries[idx as u64]
+                    local is_sel: bool = (idx == fc.selected_idx)
+                    local is_hov: bool = (idx == fc.hovered_idx) and (not is_sel)
+
+                    if is_sel then
+                        local rbox: surf.RoundedBoxSpec
+                        rbox.x = lx + types.gfx_scale_q16(3, sc)
+                        rbox.y = ry + types.gfx_scale_min1(1, sc)
+                        rbox.width = i32_max(0, lw - types.gfx_scale_q16(6, sc))
+                        rbox.height = i32_max(0, row_h - types.gfx_scale_min1(2, sc))
+                        rbox.radius_px = types.gfx_scale_q16(4, sc)
+                        rbox._pad = 0
+                        rbox.fill_top = accent500
+                        rbox.fill_bottom = accent500
+                        rbox.border_color = 0
+                        rbox.highlight_color = 0
+                        types.gfx_draw_rounded(ctx.surface, &rbox)
+                    elseif is_hov then
+                        local hcol: u32 = 0x10000000
+                        if dark then hcol = 0x16FFFFFF end
+                        fill_solid_rect(ctx.surface, lx + 2, ry, i32_max(0, lw - 4), row_h, hcol)
+                    end
+
+                    local rfg: u32 = fg_pri
+                    local ic_fg: u32 = fg_sec
+                    if ent.is_dir ~= 0 then ic_fg = accent500 end
+                    if is_sel then
+                        rfg = 0xFFFFFFFF
+                        ic_fg = 0xFFFFFFFF
+                    end
+
+                    local ir: types.Rect
+                    make_rect(lx + pad_x, ry + ((row_h - isz) >> 1), isz, isz, &ir)
+                    if ent.is_dir ~= 0 then
+                        draw_icon_named(ctx, "folder-symbolic", 15, &ir, ic_fg)
+                    else
+                        draw_icon_named(ctx, "text-x-generic-symbolic", 23, &ir, ic_fg)
+                    end
+
+                    local tx_r: i32 = lx + pad_x + isz + types.gfx_scale_q16(8, sc)
+                    if ent.name_len > 0 then
+                        local rts: TextDrawSpec
+                        make_text_spec(&rts, tx_r, ry, i32_max(0, (lx + lw - pad_x) - tx_r), row_h, rfg)
+                        rts.scale_q16 = sc
+                        draw_text_in_rect(ctx, &st_row, &ent.name[0], ent.name_len as u64, &rts)
+                    end
+                    idx += 1
+                    drawn += 1
+                end
+
+                // Subtle overlay scrollbar thumb when list overflows
+                local vrows_exact: i32 = types.file_chooser_visible_rows(tree)
+                if (fc.entry_count as i32) > vrows_exact then
+                    local sb_w: i32 = types.gfx_scale_q16(4, sc)
+                    local track_h: i32 = i32_max(16, lh - types.gfx_scale_q16(8, sc))
+                    local thumb_h: i32 = types.gfx_div_s64((track_h as i64) * (vrows_exact as i64), fc.entry_count as i64) as i32
+                    if thumb_h < types.gfx_scale_q16(20, sc) then thumb_h = types.gfx_scale_q16(20, sc) end
+                    if thumb_h > track_h then thumb_h = track_h end
+                    local max_sr: i32 = i32_max(1, (fc.entry_count as i32) - vrows_exact)
+                    local travel: i32 = i32_max(0, track_h - thumb_h)
+                    local thumb_y: i32 = ly + types.gfx_scale_q16(4, sc) + (types.gfx_div_s64((fc.scroll_row as i64) * (travel as i64), max_sr as i64) as i32)
+                    local sb: surf.RoundedBoxSpec
+                    sb.x = lx + lw - sb_w - types.gfx_scale_q16(3, sc)
+                    sb.y = thumb_y
+                    sb.width = sb_w
+                    sb.height = thumb_h
+                    sb.radius_px = sb_w >> 1
+                    sb._pad = 0
+                    if dark then sb.fill_top = 0x55FFFFFF else sb.fill_top = 0x45000000 end
+                    sb.fill_bottom = sb.fill_top
+                    sb.border_color = 0
+                    sb.highlight_color = 0
+                    types.gfx_draw_rounded(ctx.surface, &sb)
+                end
+            end
+
+            blit.blit_set_clip(ctx.surface, ox0, oy0, ox1, oy1)
+        end
+
+        // 6. Bottom bar: Filename TextField + Cancel + Open/Save Suggested button
+        local ix: i32 = types.gfx_scale_q16(fc.input_rect_pt.x, sc)
+        local iy: i32 = types.gfx_scale_q16(fc.input_rect_pt.y, sc)
+        local iw: i32 = types.gfx_scale_q16(fc.input_rect_pt.w, sc)
+        local ih: i32 = types.gfx_scale_q16(fc.input_rect_pt.h, sc)
+
+        // Focus ring around filename field
+        local ring: surf.RoundedBoxSpec
+        local rw_pad: i32 = types.gfx_scale_min1(2, sc)
+        ring.x = ix - rw_pad
+        ring.y = iy - rw_pad
+        ring.width = iw + (rw_pad << 1)
+        ring.height = ih + (rw_pad << 1)
+        ring.radius_px = types.gfx_scale_q16(6, sc)
+        ring._pad = 0
+        ring.fill_top = 0
+        ring.fill_bottom = 0
+        ring.border_color = (accent500 & 0x00FFFFFF) | 0x80000000
+        ring.highlight_color = 0
+        types.gfx_draw_bordered(ctx.surface, &ring)
+
+        local ibox: surf.RoundedBoxSpec
+        ibox.x = ix
+        ibox.y = iy
+        ibox.width = iw
+        ibox.height = ih
+        ibox.radius_px = types.gfx_scale_q16(4, sc)
+        ibox._pad = 0
+        if dark then
+            ibox.fill_top = 0xFF242424
+            ibox.fill_bottom = 0xFF242424
+            ibox.border_color = 0x73000000
+        else
+            ibox.fill_top = 0xFFFFFFFF
+            ibox.fill_bottom = 0xFFFFFFFF
+            ibox.border_color = 0x38000000
+        end
+        ibox.highlight_color = 0
+        types.gfx_draw_bordered(ctx.surface, &ibox)
+
+        local itx: i32 = ix + types.gfx_scale_q16(8, sc)
+        local itw: i32 = i32_max(0, iw - types.gfx_scale_q16(16, sc))
+        if fc.filename_len > 0 then
+            local fts: TextDrawSpec
+            make_text_spec(&fts, itx, iy, itw, ih, fg_pri)
+            fts.scale_q16 = sc
+            draw_text_in_rect(ctx, &st_row, &fc.filename[0], fc.filename_len as u64, &fts)
+        else
+            local fts: TextDrawSpec
+            make_text_spec(&fts, itx, iy, itw, ih, fg_sec)
+            fts.scale_q16 = sc
+            draw_text_in_rect(ctx, &st_row, "Filename...", 11, &fts)
+        end
+
+        // Caret at end of filename
+        if (ctx.fonts as u64) ~= 0 then
+            local dp: font.DrawParams
+            dp.face = font.FACE_SANS_REGULAR as u32
+            dp.ppem_q6 = ((13 * sc) + 512) >> 10
+            dp.x_q6 = 0
+            dp.base_y = 0
+            dp.fg_argb = fg_pri
+            dp.flags = 0
+            dp.cell_w = 0
+            dp._pad = 0
+            local cw_px: i32 = 0
+            if fc.filename_len > 0 then
+                cw_px = (types.gfx_measure_text(ctx.fonts, &dp, &fc.filename[0], fc.filename_len as u64) + 63) >> 6
+            end
+            local caret_x: i32 = i32_min(itx + itw - 2, itx + cw_px + 1)
+            local caret_h: i32 = i32_max(8, ih - types.gfx_scale_q16(10, sc))
+            fill_solid_rect(ctx.surface, caret_x, iy + ((ih - caret_h) >> 1), types.gfx_scale_min1(1, sc), caret_h, accent500)
+        end
+
+        // Cancel button
+        local st_btn: types.ComputedStyle
+        types.reset_style(&st_btn)
+        st_btn.font_size = 13
+        st_btn.font_weight = types.WEIGHT_MEDIUM
+
+        local cx: i32 = types.gfx_scale_q16(fc.cancel_rect_pt.x, sc)
+        local cy: i32 = types.gfx_scale_q16(fc.cancel_rect_pt.y, sc)
+        local cw: i32 = types.gfx_scale_q16(fc.cancel_rect_pt.w, sc)
+        local ch: i32 = types.gfx_scale_q16(fc.cancel_rect_pt.h, sc)
+        local cbtn: surf.RoundedBoxSpec
+        cbtn.x = cx
+        cbtn.y = cy
+        cbtn.width = cw
+        cbtn.height = ch
+        cbtn.radius_px = types.gfx_scale_q16(4, sc)
+        cbtn._pad = 0
+        if fc.pressed_part == types.CHOOSER_HIT_CANCEL then
+            if dark then cbtn.fill_top = 0xFF282828 else cbtn.fill_top = 0xFFDCDCDC end
+            cbtn.fill_bottom = cbtn.fill_top
+        elseif fc.hovered_part == types.CHOOSER_HIT_CANCEL then
+            if dark then cbtn.fill_top = 0xFF4F4F4F cbtn.fill_bottom = 0xFF424242 else cbtn.fill_top = 0xFFFFFFFF cbtn.fill_bottom = 0xFFF6F6F6 end
+        else
+            if dark then cbtn.fill_top = 0xFF444444 cbtn.fill_bottom = 0xFF393939 else cbtn.fill_top = 0xFFFFFFFF cbtn.fill_bottom = 0xFFEEEEEE end
+        end
+        if dark then cbtn.border_color = 0x73000000 cbtn.highlight_color = 0x18FFFFFF
+        else cbtn.border_color = 0x30000000 cbtn.highlight_color = 0xCCFFFFFF end
+        types.gfx_draw_bordered(ctx.surface, &cbtn)
+
+        local cts: TextDrawSpec
+        make_text_spec(&cts, cx, cy, cw, ch, fg_pri)
+        cts.scale_q16 = sc
+        cts.align = types.TEXT_CENTER
+        draw_text_in_rect(ctx, &st_btn, "Cancel", 6, &cts)
+
+        // Suggested Open / Save button
+        st_btn.font_weight = types.WEIGHT_SEMIBOLD
+        local fx: i32 = types.gfx_scale_q16(fc.confirm_rect_pt.x, sc)
+        local fy: i32 = types.gfx_scale_q16(fc.confirm_rect_pt.y, sc)
+        local fw: i32 = types.gfx_scale_q16(fc.confirm_rect_pt.w, sc)
+        local fh: i32 = types.gfx_scale_q16(fc.confirm_rect_pt.h, sc)
+        local fbtn: surf.RoundedBoxSpec
+        fbtn.x = fx
+        fbtn.y = fy
+        fbtn.width = fw
+        fbtn.height = fh
+        fbtn.radius_px = types.gfx_scale_q16(4, sc)
+        fbtn._pad = 0
+        if fc.pressed_part == types.CHOOSER_HIT_CONFIRM then
+            fbtn.fill_top = accent700
+            fbtn.fill_bottom = accent700
+        elseif fc.hovered_part == types.CHOOSER_HIT_CONFIRM then
+            fbtn.fill_top = accent500
+            fbtn.fill_bottom = accent500
+        else
+            fbtn.fill_top = accent500
+            fbtn.fill_bottom = accent700
+        end
+        fbtn.border_color = (accent700 & 0x00FFFFFF) | 0xCC000000
+        fbtn.highlight_color = 0x38FFFFFF
+        types.gfx_draw_bordered(ctx.surface, &fbtn)
+
+        local ots: TextDrawSpec
+        make_text_spec(&ots, fx, fy, fw, fh, 0xFFFFFFFF)
+        ots.scale_q16 = sc
+        ots.align = types.TEXT_CENTER
+        if fc.mode == types.CHOOSER_MODE_SAVE then
+            draw_text_in_rect(ctx, &st_btn, "Save", 4, &ots)
+        else
+            draw_text_in_rect(ctx, &st_btn, "Open", 4, &ots)
+        end
+    end
+
     // Public API: Paint the entire retained Styled Box Tree into ctx.surface (iterative pre-order with clip stack)
     export function paint(tree: *const types.Tree, ctx: *const types.PaintContext)
         if (tree as u64) == 0 or (ctx as u64) == 0 or (ctx.surface as u64) == 0 or tree.root < 0 then
@@ -1647,10 +2095,11 @@ region text
             end
         end
 
-        // Paint floating overlay layer (tooltips, context/popover menu, modal MessageDialog)
+        // Paint floating overlay layer (tooltips, context/popover menu, modal MessageDialog, modal FileChooser)
         paint_tooltip(tree, ctx, sc)
         paint_overlay_menu(tree, ctx, sc)
         paint_overlay_dialog(tree, ctx, sc)
+        paint_overlay_chooser(tree, ctx, sc)
     end
 
 end

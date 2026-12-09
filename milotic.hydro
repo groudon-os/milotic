@@ -189,6 +189,30 @@ region text
         types.dialog_dismiss(tree)
     end
 
+    export function file_chooser_open(tree: *types.Tree, spec: *const types.FileChooserSpec)
+        types.file_chooser_open(tree, spec)
+    end
+
+    export function file_chooser_clear_entries(tree: *types.Tree)
+        types.file_chooser_clear_entries(tree)
+    end
+
+    export function file_chooser_add_entry(tree: *types.Tree, name_ptr: *const u8, name_len: u64, is_dir: u32): bool
+        return types.file_chooser_add_entry(tree, name_ptr, name_len, is_dir)
+    end
+
+    export function file_chooser_dismiss(tree: *types.Tree)
+        types.file_chooser_dismiss(tree)
+    end
+
+    export function file_chooser_scroll(tree: *types.Tree, delta_rows: i32)
+        types.file_chooser_scroll(tree, delta_rows)
+    end
+
+    export function file_chooser_layout(tree: *types.Tree)
+        types.file_chooser_layout(tree)
+    end
+
     export function scrollbar_thumb_rect(n: *const types.Node, out_r: *types.Rect): bool
         return lay.scrollbar_thumb_rect(n, out_r)
     end
@@ -245,6 +269,8 @@ region text
         sp.shortcut_len = 0
         sp.cb_ptr = 0 as *const u8
         sp.cb_len = 0
+        sp.id_ptr = 0 as *const u8
+        sp.id_len = 0
 
         sp.kind = types.MENU_ITEM_HEADER_MAX
         sp.flags = 0
@@ -283,7 +309,88 @@ region text
         sp.label_len = 5
         sp.icon_ptr = "window-close-symbolic"
         sp.icon_len = 21
-        sp.shortcut_ptr = "Ctrl+Q"
+        sp.shortcut_ptr = "Alt+F4"
+        sp.shortcut_len = 6
+        types.menu_add_item(tree, &sp)
+
+        types.menu_finish(tree)
+    end
+
+    function open_text_context_menu(tree: *types.Tree, node_id: i32, x_pt: i32, y_pt: i32)
+        if node_id < 0 or (node_id as u32) >= tree.node_count then
+            return
+        end
+        local n: *const types.Node = types.node_const(tree, node_id)
+        local is_dis: bool = (n.state_flags & types.STATE_DISABLED) ~= 0
+        if not is_dis then
+            set_focused_node(tree, node_id)
+        end
+        local lo, hi = text_selection_range(n)
+        local has_sel: bool = (hi > lo)
+        local has_text: bool = (n.value.len > 0)
+
+        types.menu_begin(tree, x_pt, y_pt)
+        tree.menu.target_node = node_id
+
+        local sp: types.MenuItemSpec
+        sp._pad0 = 0
+        sp._pad1 = 0
+        sp.cb_ptr = 0 as *const u8
+        sp.cb_len = 0
+        sp.id_ptr = 0 as *const u8
+        sp.id_len = 0
+
+        sp.kind = types.MENU_ITEM_TEXT_CUT
+        sp.flags = 0
+        if (not has_sel) or is_dis then sp.flags = types.MENU_FLAG_DISABLED end
+        sp.label_ptr = "Cut"
+        sp.label_len = 3
+        sp.icon_ptr = "edit-cut-symbolic"
+        sp.icon_len = 17
+        sp.shortcut_ptr = "Ctrl+X"
+        sp.shortcut_len = 6
+        types.menu_add_item(tree, &sp)
+
+        sp.kind = types.MENU_ITEM_TEXT_COPY
+        sp.flags = 0
+        if not has_sel then sp.flags = types.MENU_FLAG_DISABLED end
+        sp.label_ptr = "Copy"
+        sp.label_len = 4
+        sp.icon_ptr = "edit-copy-symbolic"
+        sp.icon_len = 18
+        sp.shortcut_ptr = "Ctrl+C"
+        sp.shortcut_len = 6
+        types.menu_add_item(tree, &sp)
+
+        sp.kind = types.MENU_ITEM_TEXT_PASTE
+        sp.flags = 0
+        if is_dis then sp.flags = types.MENU_FLAG_DISABLED end
+        sp.label_ptr = "Paste"
+        sp.label_len = 5
+        sp.icon_ptr = "edit-paste-symbolic"
+        sp.icon_len = 19
+        sp.shortcut_ptr = "Ctrl+V"
+        sp.shortcut_len = 6
+        types.menu_add_item(tree, &sp)
+
+        sp.kind = types.MENU_ITEM_SEPARATOR
+        sp.flags = 0
+        sp.label_ptr = 0 as *const u8
+        sp.label_len = 0
+        sp.icon_ptr = 0 as *const u8
+        sp.icon_len = 0
+        sp.shortcut_ptr = 0 as *const u8
+        sp.shortcut_len = 0
+        types.menu_add_item(tree, &sp)
+
+        sp.kind = types.MENU_ITEM_TEXT_SELALL
+        sp.flags = 0
+        if not has_text then sp.flags = types.MENU_FLAG_DISABLED end
+        sp.label_ptr = "Select All"
+        sp.label_len = 10
+        sp.icon_ptr = "edit-select-all-symbolic"
+        sp.icon_len = 24
+        sp.shortcut_ptr = "Ctrl+A"
         sp.shortcut_len = 6
         types.menu_add_item(tree, &sp)
 
@@ -314,6 +421,7 @@ region text
             return types.EVENT_NONE
         end
         local kind: u8 = it.kind
+        local target: i32 = tree.menu.target_node
         types.menu_dismiss(tree)
         if kind == types.MENU_ITEM_HEADER_MAX then
             if tree.maximized ~= 0 then tree.maximized = 0 else tree.maximized = 1 end
@@ -323,8 +431,178 @@ region text
             return emit_event(tree, types.EVENT_MINIMIZE_REQ, tree.root, 0, 0)
         elseif kind == types.MENU_ITEM_HEADER_CLOSE then
             return emit_event(tree, types.EVENT_CLOSE_REQUESTED, tree.root, 0, 0)
+        elseif kind == types.MENU_ITEM_TEXT_CUT or kind == types.MENU_ITEM_TEXT_COPY or kind == types.MENU_ITEM_TEXT_PASTE or kind == types.MENU_ITEM_TEXT_SELALL then
+            if target < 0 or (target as u32) >= tree.node_count then
+                target = tree.focused_id
+            end
+            if target < 0 or (target as u32) >= tree.node_count then
+                return types.EVENT_NONE
+            end
+            local fn: *types.Node = types.node_ptr(tree, target)
+            if kind == types.MENU_ITEM_TEXT_SELALL then
+                fn.sel_anchor = 0
+                fn.caret_pos = fn.value.len
+                types.mark_dirty(tree, target)
+                tree.dirty_full = 1
+                return types.EVENT_NONE
+            elseif kind == types.MENU_ITEM_TEXT_PASTE then
+                return emit_event(tree, types.EVENT_CLIPBOARD_PASTE, target, 0, 0)
+            elseif kind == types.MENU_ITEM_TEXT_COPY then
+                local lo, hi = text_selection_range(fn)
+                if hi > lo then
+                    tree.clip_span.off = fn.value.off + lo
+                    tree.clip_span.len = hi - lo
+                    return emit_event(tree, types.EVENT_CLIPBOARD_COPY, target, tree.clip_span.len as i32, 0)
+                end
+                return types.EVENT_NONE
+            elseif kind == types.MENU_ITEM_TEXT_CUT then
+                local lo, hi = text_selection_range(fn)
+                if hi > lo then
+                    tree.clip_span.off = fn.value.off + lo
+                    tree.clip_span.len = hi - lo
+                    text_replace_range(tree, target, lo, hi, "" as *const u8, 0)
+                    return emit_event(tree, types.EVENT_CLIPBOARD_COPY, target, tree.clip_span.len as i32, 1)
+                end
+                return types.EVENT_NONE
+            end
         end
         return emit_event(tree, types.EVENT_MENU_ITEM, -1, idx, 0)
+    end
+
+    // ========================================================================
+    // Native Elementary File Chooser Navigation & Confirmation Helpers
+    // ========================================================================
+
+    function chooser_nav_up(tree: *types.Tree): u32
+        local fc: *types.OverlayFileChooser = &tree.chooser
+        if fc.dir_len <= 1 then
+            return types.EVENT_NONE
+        end
+        local i: i32 = (fc.dir_len as i32) - 1
+        while i > 0 and fc.dir_path[i as u64] ~= '/' do
+            i -= 1
+        end
+        if i <= 0 then
+            fc.dir_path[0] = '/'
+            fc.dir_len = 1
+        else
+            fc.dir_len = i as u16
+        end
+        types.file_chooser_clear_entries(tree)
+        return emit_event(tree, types.EVENT_CHOOSER_NAV, -1, fc.dir_len as i32, 0)
+    end
+
+    function chooser_nav_into(tree: *types.Tree, name_ptr: *const u8, name_len: u64): u32
+        local fc: *types.OverlayFileChooser = &tree.chooser
+        if (name_ptr as u64) == 0 or name_len == 0 then
+            return types.EVENT_NONE
+        end
+        local cur: u64 = fc.dir_len as u64
+        if cur == 0 then
+            fc.dir_path[0] = '/'
+            cur = 1
+        elseif not (cur == 1 and fc.dir_path[0] == '/') then
+            if cur < 255 then
+                fc.dir_path[cur] = '/'
+                cur += 1
+            end
+        end
+        for i in 0 ..< name_len do
+            if cur >= 255 then break end
+            fc.dir_path[cur] = name_ptr[i]
+            cur += 1
+        end
+        fc.dir_len = cur as u16
+        types.file_chooser_clear_entries(tree)
+        return emit_event(tree, types.EVENT_CHOOSER_NAV, -1, fc.dir_len as i32, 0)
+    end
+
+    function chooser_copy_entry_filename(tree: *types.Tree, idx: i32)
+        local fc: *types.OverlayFileChooser = &tree.chooser
+        if idx < 0 or (idx as u32) >= fc.entry_count then
+            return
+        end
+        local ent: *const types.FileChooserEntry = &fc.entries[idx as u64]
+        if ent.is_dir ~= 0 then
+            return
+        end
+        local n: u64 = ent.name_len as u64
+        if n > 127 then n = 127 end
+        for i in 0 ..< n do
+            fc.filename[i] = ent.name[i]
+        end
+        fc.filename_len = n as u16
+    end
+
+    function chooser_confirm(tree: *types.Tree): u32
+        local fc: *types.OverlayFileChooser = &tree.chooser
+        if fc.filename_len == 0 then
+            if fc.selected_idx >= 0 and (fc.selected_idx as u32) < fc.entry_count then
+                local ent: *const types.FileChooserEntry = &fc.entries[fc.selected_idx as u64]
+                if ent.is_dir ~= 0 then
+                    return chooser_nav_into(tree, &ent.name[0], ent.name_len as u64)
+                end
+                chooser_copy_entry_filename(tree, fc.selected_idx)
+            end
+            if fc.filename_len == 0 then
+                return types.EVENT_NONE
+            end
+        end
+
+        // Combine dir_path + filename into result_path
+        local out_p: u64 = 0
+        if fc.filename[0] == '/' then
+            local fl: u64 = fc.filename_len as u64
+            if fl > 383 then fl = 383 end
+            for i in 0 ..< fl do
+                fc.result_path[out_p] = fc.filename[i]
+                out_p += 1
+            end
+        else
+            local dl: u64 = fc.dir_len as u64
+            if dl == 0 then
+                fc.result_path[0] = '/'
+                out_p = 1
+            else
+                if dl > 255 then dl = 255 end
+                for i in 0 ..< dl do
+                    fc.result_path[out_p] = fc.dir_path[i]
+                    out_p += 1
+                end
+                if not (out_p == 1 and fc.result_path[0] == '/') then
+                    fc.result_path[out_p] = '/'
+                    out_p += 1
+                end
+            end
+            local fl: u64 = fc.filename_len as u64
+            for i in 0 ..< fl do
+                if out_p >= 383 then break end
+                fc.result_path[out_p] = fc.filename[i]
+                out_p += 1
+            end
+        end
+        fc.result_len = out_p as u16
+        types.file_chooser_dismiss(tree)
+        return emit_event(tree, types.EVENT_CHOOSER_CONFIRM, -1, fc.result_len as i32, 0)
+    end
+
+    function chooser_cancel(tree: *types.Tree): u32
+        types.file_chooser_dismiss(tree)
+        return emit_event(tree, types.EVENT_CHOOSER_CANCEL, -1, 0, 0)
+    end
+
+    function chooser_row_at(tree: *const types.Tree, x_pt: i32, y_pt: i32): i32
+        local fc: *const types.OverlayFileChooser = &tree.chooser
+        if not point_in_rect(x_pt, y_pt, &fc.list_rect_pt) then
+            return -1
+        end
+        local rel_y: i32 = y_pt - fc.list_rect_pt.y
+        if rel_y < 0 then return -1 end
+        local row: i32 = fc.scroll_row + (types.gfx_div_s64(rel_y as i64, types.CHOOSER_ROW_H_PT as i64) as i32)
+        if row < 0 or (row as u32) >= fc.entry_count then
+            return -1
+        end
+        return row
     end
 
     // Find visible 2-child SplitPane whose divider band (+-3pt) contains (x_pt, y_pt)
@@ -498,7 +776,7 @@ region text
             if n.on_context.len > 0 then
                 return cur
             end
-            if n.tag == types.Tag.HeaderBar then
+            if n.tag == types.Tag.HeaderBar or n.tag == types.Tag.TextField or n.tag == types.Tag.SearchField then
                 return cur
             end
             cur = n.parent
@@ -775,6 +1053,38 @@ region text
         tree.pointer_x_pt = x_pt
         tree.pointer_y_pt = y_pt
 
+        // 0. Modal File Chooser intercepts all pointer motion
+        if tree.chooser.visible ~= 0 then
+            local fc: *types.OverlayFileChooser = &tree.chooser
+            local nh: u8 = types.CHOOSER_HIT_NONE
+            local nr: i32 = -1
+            if point_in_rect(x_pt, y_pt, &fc.up_rect_pt) then
+                nh = types.CHOOSER_HIT_UP
+            elseif point_in_rect(x_pt, y_pt, &fc.cancel_rect_pt) then
+                nh = types.CHOOSER_HIT_CANCEL
+            elseif point_in_rect(x_pt, y_pt, &fc.confirm_rect_pt) then
+                nh = types.CHOOSER_HIT_CONFIRM
+            elseif point_in_rect(x_pt, y_pt, &fc.input_rect_pt) then
+                nh = types.CHOOSER_HIT_INPUT
+            elseif point_in_rect(x_pt, y_pt, &fc.list_rect_pt) then
+                nh = types.CHOOSER_HIT_LIST
+                nr = chooser_row_at(tree, x_pt, y_pt)
+            end
+            if nh ~= fc.hovered_part or nr ~= fc.hovered_idx then
+                fc.hovered_part = nh
+                fc.hovered_idx = nr
+                tree.dirty_full = 1
+            end
+            if nh == types.CHOOSER_HIT_INPUT then
+                tree.active_cursor = types.CURSOR_TEXT
+            elseif nh == types.CHOOSER_HIT_UP or nh == types.CHOOSER_HIT_CANCEL or nh == types.CHOOSER_HIT_CONFIRM or nr >= 0 then
+                tree.active_cursor = types.CURSOR_POINTER
+            else
+                tree.active_cursor = types.CURSOR_DEFAULT
+            end
+            return types.EVENT_NONE
+        end
+
         // 1. Modal MessageDialog intercepts all pointer motion
         if tree.dialog.visible ~= 0 then
             local nh: u8 = 0
@@ -908,6 +1218,74 @@ region text
         tree.pointer_x_pt = x_pt
         tree.pointer_y_pt = y_pt
 
+        // 0. Modal File Chooser intercepts all clicks
+        if tree.chooser.visible ~= 0 then
+            if button ~= 1 then
+                return types.EVENT_NONE
+            end
+            local fc: *types.OverlayFileChooser = &tree.chooser
+            if is_down ~= 0 then
+                if not point_in_rect(x_pt, y_pt, &fc.box_pt) then
+                    return chooser_cancel(tree)
+                end
+                if point_in_rect(x_pt, y_pt, &fc.up_rect_pt) then
+                    fc.pressed_part = types.CHOOSER_HIT_UP
+                    tree.dirty_full = 1
+                elseif point_in_rect(x_pt, y_pt, &fc.cancel_rect_pt) then
+                    fc.pressed_part = types.CHOOSER_HIT_CANCEL
+                    tree.dirty_full = 1
+                elseif point_in_rect(x_pt, y_pt, &fc.confirm_rect_pt) then
+                    fc.pressed_part = types.CHOOSER_HIT_CONFIRM
+                    tree.dirty_full = 1
+                elseif point_in_rect(x_pt, y_pt, &fc.list_rect_pt) then
+                    fc.pressed_part = types.CHOOSER_HIT_LIST
+                    local row: i32 = chooser_row_at(tree, x_pt, y_pt)
+                    if row >= 0 then
+                        fc.selected_idx = row
+                        chooser_copy_entry_filename(tree, row)
+                        tree.dirty_full = 1
+                    end
+                else
+                    fc.pressed_part = types.CHOOSER_HIT_NONE
+                end
+                return types.EVENT_NONE
+            else
+                local pp: u8 = fc.pressed_part
+                fc.pressed_part = types.CHOOSER_HIT_NONE
+                tree.dirty_full = 1
+                if pp == types.CHOOSER_HIT_UP and point_in_rect(x_pt, y_pt, &fc.up_rect_pt) then
+                    return chooser_nav_up(tree)
+                elseif pp == types.CHOOSER_HIT_CANCEL and point_in_rect(x_pt, y_pt, &fc.cancel_rect_pt) then
+                    return chooser_cancel(tree)
+                elseif pp == types.CHOOSER_HIT_CONFIRM and point_in_rect(x_pt, y_pt, &fc.confirm_rect_pt) then
+                    return chooser_confirm(tree)
+                elseif pp == types.CHOOSER_HIT_LIST then
+                    local row: i32 = chooser_row_at(tree, x_pt, y_pt)
+                    if row >= 0 and row == fc.selected_idx then
+                        local is_dbl: bool = false
+                        if now_ms > 0 and fc.last_click_row == row and fc.last_click_ms > 0 and now_ms >= fc.last_click_ms and (now_ms - fc.last_click_ms) <= DBLCLICK_MAX_MS then
+                            is_dbl = true
+                        end
+                        if is_dbl then
+                            fc.last_click_row = -1
+                            fc.last_click_ms = 0
+                            local ent: *const types.FileChooserEntry = &fc.entries[row as u64]
+                            if ent.is_dir ~= 0 then
+                                return chooser_nav_into(tree, &ent.name[0], ent.name_len as u64)
+                            elseif fc.mode == types.CHOOSER_MODE_OPEN then
+                                chooser_copy_entry_filename(tree, row)
+                                return chooser_confirm(tree)
+                            end
+                        else
+                            fc.last_click_row = row
+                            fc.last_click_ms = now_ms
+                        end
+                    end
+                end
+                return types.EVENT_NONE
+            end
+        end
+
         // 1. Modal MessageDialog intercepts all clicks
         if tree.dialog.visible ~= 0 then
             if button ~= 1 then
@@ -972,6 +1350,9 @@ region text
                     local cn: *const types.Node = types.node_const(tree, ctx_id)
                     if cn.tag == types.Tag.HeaderBar and cn.on_context.len == 0 then
                         open_header_context_menu(tree, x_pt, y_pt)
+                        return types.EVENT_NONE
+                    elseif (cn.tag == types.Tag.TextField or cn.tag == types.Tag.SearchField) and cn.on_context.len == 0 then
+                        open_text_context_menu(tree, ctx_id, x_pt, y_pt)
                         return types.EVENT_NONE
                     end
                     return emit_event(tree, types.EVENT_CONTEXT_MENU, ctx_id, x_pt, y_pt as u32)
@@ -1263,6 +1644,53 @@ region text
     export function on_key(tree: *types.Tree, hid_code: u32, utf32: u32, modifiers: u32, is_down: u32): u32
         emit_event(tree, types.EVENT_NONE, -1, 0, 0)
         if is_down == 0 then
+            return types.EVENT_NONE
+        end
+
+        // 0. Modal File Chooser intercepts Esc / Enter / Up / Down / Backspace / Filename typing
+        if tree.chooser.visible ~= 0 then
+            local fc: *types.OverlayFileChooser = &tree.chooser
+            if hid_code == HID_ESC or utf32 == 27 then
+                return chooser_cancel(tree)
+            elseif hid_code == HID_ENTER or utf32 == 13 or utf32 == 10 then
+                return chooser_confirm(tree)
+            elseif hid_code == HID_UP or hid_code == HID_DOWN then
+                local cnt: i32 = fc.entry_count as i32
+                if cnt > 0 then
+                    local ns: i32 = fc.selected_idx
+                    if hid_code == HID_DOWN then
+                        if ns < 0 then ns = 0
+                        elseif ns + 1 < cnt then ns += 1 end
+                    else
+                        if ns < 0 then ns = cnt - 1
+                        elseif ns > 0 then ns -= 1 end
+                    end
+                    fc.selected_idx = ns
+                    local vis: i32 = types.file_chooser_visible_rows(tree)
+                    if ns < fc.scroll_row then
+                        fc.scroll_row = ns
+                    elseif ns >= fc.scroll_row + vis then
+                        fc.scroll_row = (ns - vis) + 1
+                    end
+                    chooser_copy_entry_filename(tree, ns)
+                    tree.dirty_full = 1
+                end
+                return types.EVENT_NONE
+            elseif hid_code == HID_BACKSPACE or utf32 == 8 then
+                if fc.filename_len > 0 then
+                    fc.filename_len -= 1
+                    tree.dirty_full = 1
+                end
+                return types.EVENT_NONE
+            elseif (modifiers & (MOD_CTRL | MOD_ALT | MOD_SUPER)) == 0 and utf32 >= 32 and utf32 < 127 then
+                if fc.filename_len < 127 then
+                    fc.filename[fc.filename_len as u64] = utf32 as u8
+                    fc.filename_len += 1
+                    fc.selected_idx = -1
+                    tree.dirty_full = 1
+                end
+                return types.EVENT_NONE
+            end
             return types.EVENT_NONE
         end
 
