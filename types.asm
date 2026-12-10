@@ -146,6 +146,22 @@ CURSOR_RESIZE_EW = 4
 CURSOR_RESIZE_NS = 5
 CURSOR_RESIZE_NW = 6
 CURSOR_RESIZE_NE = 7
+CURSOR_GRAB = 8
+CURSOR_GRABBING = 9
+CURSOR_CROSSHAIR = 10
+CURSOR_COPY = 11
+CURSOR_NOT_ALLOWED = 12
+CURSOR_WAIT = 13
+CURSOR_PROGRESS = 14
+CURSOR_HELP = 15
+CURSOR_ALIAS = 16
+CURSOR_CELL = 17
+CURSOR_CONTEXT_MENU = 18
+CURSOR_NO_DROP = 19
+CURSOR_ALL_SCROLL = 20
+CURSOR_VERTICAL_TEXT = 21
+CURSOR_ZOOM_IN = 22
+CURSOR_ZOOM_OUT = 23
 PROP_DISPLAY = 1
 PROP_DIRECTION = 2
 PROP_WRAP = 3
@@ -2486,7 +2502,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2321
+            addr.near @t0, _hstr_2369
             a2 := t0
             t0 = 3
             a3 := t0
@@ -2501,7 +2517,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2332
+            addr.near @t0, _hstr_2380
             a2 := t0
             t0 = 6
             a3 := t0
@@ -2516,7 +2532,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2343
+            addr.near @t0, _hstr_2391
             a2 := t0
             t0 = 11
             a3 := t0
@@ -2538,7 +2554,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2361
+            addr.near @t0, _hstr_2409
             a2 := t0
             t0 = 6
             a3 := t0
@@ -2553,7 +2569,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2372
+            addr.near @t0, _hstr_2420
             a2 := t0
             t0 = 9
             a3 := t0
@@ -2575,7 +2591,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2390
+            addr.near @t0, _hstr_2438
             a2 := t0
             t0 = 4
             a3 := t0
@@ -2597,7 +2613,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2408
+            addr.near @t0, _hstr_2456
             a2 := t0
             t0 = 10
             a3 := t0
@@ -2619,7 +2635,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2426
+            addr.near @t0, _hstr_2474
             a2 := t0
             t0 = 4
             a3 := t0
@@ -2641,7 +2657,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2444
+            addr.near @t0, _hstr_2492
             a2 := t0
             t0 = 5
             a3 := t0
@@ -2656,7 +2672,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2455
+            addr.near @t0, _hstr_2503
             a2 := t0
             t0 = 8
             a3 := t0
@@ -2678,7 +2694,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2473
+            addr.near @t0, _hstr_2521
             a2 := t0
             t0 = 12
             a3 := t0
@@ -2700,7 +2716,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2491
+            addr.near @t0, _hstr_2539
             a2 := t0
             t0 = 7
             a3 := t0
@@ -2722,7 +2738,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2509
+            addr.near @t0, _hstr_2557
             a2 := t0
             t0 = 12
             a3 := t0
@@ -2744,7 +2760,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2527
+            addr.near @t0, _hstr_2575
             a2 := t0
             t0 = 12
             a3 := t0
@@ -2766,7 +2782,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2545
+            addr.near @t0, _hstr_2593
             a2 := t0
             t0 = 5
             a3 := t0
@@ -2781,7 +2797,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2556
+            addr.near @t0, _hstr_2604
             a2 := t0
             t0 = 6
             a3 := t0
@@ -2796,7 +2812,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2567
+            addr.near @t0, _hstr_2615
             a2 := t0
             t0 = 6
             a3 := t0
@@ -2811,7 +2827,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2578
+            addr.near @t0, _hstr_2626
             a2 := t0
             t0 = 10
             a3 := t0
@@ -2826,7 +2842,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2589
+            addr.near @t0, _hstr_2637
             a2 := t0
             t0 = 11
             a3 := t0
@@ -2841,7 +2857,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2600
+            addr.near @t0, _hstr_2648
             a2 := t0
             t0 = 11
             a3 := t0
@@ -2856,7 +2872,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2611
+            addr.near @t0, _hstr_2659
             a2 := t0
             t0 = 12
             a3 := t0
@@ -2878,7 +2894,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2629
+            addr.near @t0, _hstr_2677
             a2 := t0
             t0 = 10
             a3 := t0
@@ -2900,7 +2916,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2647
+            addr.near @t0, _hstr_2695
             a2 := t0
             t0 = 6
             a3 := t0
@@ -2922,7 +2938,7 @@ lookup_tag:
             a0 := t0
             t0 := r_s0
             a1 := t0
-            addr.near @t0, _hstr_2665
+            addr.near @t0, _hstr_2713
             a2 := t0
             t0 = 6
             a3 := t0
@@ -7405,7 +7421,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_5863
+            addr.near @t0, _hstr_5911
             a2 := t0
             t0 = 6
             a3 := t0
@@ -7474,7 +7490,7 @@ dialog_show:
             a0 := t0
             t0 = 24
             a1 := t0
-            addr.near @t0, _hstr_5905
+            addr.near @t0, _hstr_5953
             a2 := t0
             t0 = 2
             a3 := t0
@@ -9910,56 +9926,56 @@ has_class_hash:
 end
 
 region rodata
-_hstr_2321:
+_hstr_2369:
     byte 98, 111, 120, 0
-_hstr_2332:
+_hstr_2380:
     byte 98, 117, 116, 116, 111, 110, 0
-_hstr_2343:
+_hstr_2391:
     byte 98, 97, 99, 107, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2361:
+_hstr_2409:
     byte 99, 97, 110, 118, 97, 115, 0
-_hstr_2372:
+_hstr_2420:
     byte 99, 104, 101, 99, 107, 45, 98, 111, 120, 0
-_hstr_2390:
+_hstr_2438:
     byte 103, 114, 105, 100, 0
-_hstr_2408:
+_hstr_2456:
     byte 104, 101, 97, 100, 101, 114, 45, 98, 97, 114, 0
-_hstr_2426:
+_hstr_2474:
     byte 105, 99, 111, 110, 0
-_hstr_2444:
+_hstr_2492:
     byte 108, 97, 98, 101, 108, 0
-_hstr_2455:
+_hstr_2503:
     byte 108, 105, 115, 116, 45, 98, 111, 120, 0
-_hstr_2473:
+_hstr_2521:
     byte 109, 111, 100, 101, 45, 98, 117, 116, 116, 111, 110, 115, 0
-_hstr_2491:
+_hstr_2539:
     byte 111, 118, 101, 114, 108, 97, 121, 0
-_hstr_2509:
+_hstr_2557:
     byte 112, 114, 111, 103, 114, 101, 115, 115, 45, 98, 97, 114, 0
-_hstr_2527:
+_hstr_2575:
     byte 114, 97, 100, 105, 111, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2545:
+_hstr_2593:
     byte 115, 116, 97, 99, 107, 0
-_hstr_2556:
+_hstr_2604:
     byte 115, 119, 105, 116, 99, 104, 0
-_hstr_2567:
+_hstr_2615:
     byte 115, 108, 105, 100, 101, 114, 0
-_hstr_2578:
+_hstr_2626:
     byte 115, 112, 108, 105, 116, 45, 112, 97, 110, 101, 0
-_hstr_2589:
+_hstr_2637:
     byte 115, 99, 114, 111, 108, 108, 45, 118, 105, 101, 119, 0
-_hstr_2600:
+_hstr_2648:
     byte 115, 112, 105, 110, 45, 98, 117, 116, 116, 111, 110, 0
-_hstr_2611:
+_hstr_2659:
     byte 115, 101, 97, 114, 99, 104, 45, 102, 105, 101, 108, 100, 0
-_hstr_2629:
+_hstr_2677:
     byte 116, 101, 120, 116, 45, 102, 105, 101, 108, 100, 0
-_hstr_2647:
+_hstr_2695:
     byte 118, 101, 99, 116, 111, 114, 0
-_hstr_2665:
+_hstr_2713:
     byte 119, 105, 110, 100, 111, 119, 0
-_hstr_5863:
+_hstr_5911:
     byte 67, 97, 110, 99, 101, 108, 0
-_hstr_5905:
+_hstr_5953:
     byte 79, 75, 0
 end
