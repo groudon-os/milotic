@@ -332,8 +332,8 @@ region text
             if content_h <= 0 then content_h = 32 end
 
         when .Switch then
-            content_w = 40
-            content_h = 22
+            content_w = 44
+            content_h = 24
             inset_x = 0
             inset_y = 0
 
@@ -427,7 +427,7 @@ region text
                 c = ch.next_sibling
             end
             content_w = sum_w
-            content_h = i32_max(42 - inset_y, max_h)
+            content_h = i32_max(44 - inset_y, max_h)
 
         when .Stack then
             local act: i32 = stack_active_child(tree, node_id)
@@ -707,8 +707,8 @@ region text
         local right_x: i32 = ix + iw
 
         if (not frameless) and node_id == tree.header_id then
-            // Elementary CSD: Close button on LEFT (22x22), Maximize button on RIGHT (22x22)
-            local btn_sz: i32 = 22
+            // Elementary CSD: Close button on LEFT (24x24), Maximize button on RIGHT (24x24)
+            local btn_sz: i32 = 24
             local btn_y: i32 = iy + ((ih - btn_sz) >> 1)
             tree.close_rect_pt.x = left_x
             tree.close_rect_pt.y = btn_y
@@ -1368,7 +1368,7 @@ region text
         local track_travel: i32 = i32_max(0, n.box_pt.h - thumb_h - 8)
         local thumb_y: i32 = n.box_pt.y + 4 + (math.divide_signed_64((n.scroll_y as i64) * (track_travel as i64), max_scroll as i64) as i32)
 
-        out_r.x = n.box_pt.x + n.box_pt.w - 11
+        out_r.x = n.box_pt.x + n.box_pt.w - 9
         out_r.y = thumb_y
         out_r.w = 5
         out_r.h = thumb_h
@@ -1392,7 +1392,7 @@ region text
         local thumb_x: i32 = n.box_pt.x + 4 + (math.divide_signed_64((n.scroll_x as i64) * (track_travel as i64), max_scroll as i64) as i32)
 
         out_r.x = thumb_x
-        out_r.y = n.box_pt.y + n.box_pt.h - 11
+        out_r.y = n.box_pt.y + n.box_pt.h - 9
         out_r.w = thumb_w
         out_r.h = 5
         return true
@@ -1408,6 +1408,7 @@ region text
         tree.viewport_w = viewport_w
         tree.viewport_h = viewport_h
         tree.scale_q16 = sc
+        tree.fonts = fonts
 
         run_measure_pass(tree, fonts)
         run_arrange_pass(tree, viewport_w, viewport_h, fonts)

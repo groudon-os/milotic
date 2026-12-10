@@ -251,9 +251,10 @@ export const EVENT_CHOOSER_CONFIRM: u32 = 19
 export const EVENT_CHOOSER_CANCEL: u32  = 20
 
 // Active pointer drag modes
-export const DRAG_NONE: u8      = 0
-export const DRAG_SPLIT: u8     = 1
-export const DRAG_SCROLLBAR: u8 = 2
+export const DRAG_NONE: u8        = 0
+export const DRAG_SPLIT: u8       = 1
+export const DRAG_SCROLLBAR: u8   = 2
+export const DRAG_SCROLLBAR_H: u8 = 3
 
 // Overlay menu item kinds & flags
 export const MAX_MENU_ITEMS: u32        = 16
@@ -718,14 +719,20 @@ export struct Tree
     viewport_h:      i32
     backdrop:        u32
     maximized:       u32
-    chrome_hover:    u8
-    chrome_press:    u8
-    chrome_inside:   u8
-    active_cursor:   u8
-    drag_mode:       u8
-    need_relayout:   u8
-    _pad0:           u16
-    last_click_ms:   u64
+    chrome_hover:        u8
+    chrome_press:        u8
+    chrome_inside:       u8
+    active_cursor:       u8
+    drag_mode:           u8
+    need_relayout:       u8
+    focus_visible:       u8
+    hovered_sub_idx:     i8
+    hovered_scroll_id:   i32
+    hovered_scroll_axis: u8
+    _pad0:               u8
+    _pad1:               u16
+    fonts:               *font.Service
+    last_click_ms:       u64
     clip_span:       Span
     close_rect_pt:   Rect
     max_rect_pt:     Rect
@@ -844,7 +851,13 @@ region text
         tree.active_cursor = CURSOR_DEFAULT
         tree.drag_mode = DRAG_NONE
         tree.need_relayout = 0
+        tree.focus_visible = 0
+        tree.hovered_sub_idx = -1
+        tree.hovered_scroll_id = -1
+        tree.hovered_scroll_axis = 0
         tree._pad0 = 0
+        tree._pad1 = 0
+        tree.fonts = 0 as *font.Service
         tree.last_click_ms = 0
         tree.clip_span.off = 0
         tree.clip_span.len = 0
@@ -1285,7 +1298,14 @@ region text
             end
 
             // Scrub dangling interaction references
-            if tree.hovered_id == cur then tree.hovered_id = -1 end
+            if tree.hovered_id == cur then
+                tree.hovered_id = -1
+                tree.hovered_sub_idx = -1
+            end
+            if tree.hovered_scroll_id == cur then
+                tree.hovered_scroll_id = -1
+                tree.hovered_scroll_axis = 0
+            end
             if tree.pressed_id == cur then tree.pressed_id = -1 end
             if tree.focused_id == cur then tree.focused_id = -1 end
             if tree.tooltip_node_id == cur then tree.tooltip_node_id = -1 end
@@ -1562,17 +1582,39 @@ region text
         local icon_pad: i32 = 0
         if has_icons then icon_pad = 24 end
 
-        local mw: i32 = 188
+        local mw: i32 = 160
         local mh: i32 = 10
+        local has_fonts: bool = ((tree.fonts as u64) ~= 0)
+        local dp_lbl: font.DrawParams = {
+            face = font.FACE_SANS_REGULAR as u32,
+            ppem_q6 = 13 << 6,
+            fg_argb = 0xFFFFFFFF,
+            ..0,
+        }
+        local dp_sc: font.DrawParams = {
+            face = font.FACE_SANS_REGULAR as u32,
+            ppem_q6 = 11 << 6,
+            fg_argb = 0xFFFFFFFF,
+            ..0,
+        }
         for i in 0 ..< cnt do
             local it: *const MenuItem = &tree.menu.items[i as u64]
             if it.kind == MENU_ITEM_SEPARATOR then
                 mh += 9
             else
                 mh += 28
-                local est: i32 = 28 + icon_pad + ((it.label_len as i32) * 7)
+                local lbl_w: i32 = (it.label_len as i32) * 7
+                if has_fonts and it.label_len > 0 then
+                    lbl_w = (font.measure_text(tree.fonts, &dp_lbl, &it.label[0], it.label_len as u64) + 63) >> 6
+                end
+                local est: i32 = 24 + icon_pad + lbl_w
                 if it.shortcut_len > 0 then
-                    est += 22 + ((it.shortcut_len as i32) * 7)
+                    local sc_w: i32 = (it.shortcut_len as i32) * 6
+                    if has_fonts then
+                        sc_w = (font.measure_text(tree.fonts, &dp_sc, &it.shortcut[0], it.shortcut_len as u64) + 63) >> 6
+                    end
+                    if sc_w < 44 then sc_w = 44 end
+                    est += 20 + sc_w
                 end
                 if est > mw then mw = est end
             end
@@ -1664,7 +1706,41 @@ region text
         local dw: i32 = 400
         if dw > vw - 32 then dw = vw - 32 end
         if dw < 260 then dw = 260 end
-        local dh: i32 = 168
+
+        // Compute dynamic dialog height from wrapped body lines (48pt Granite 7 icon + 18pt padding + 14pt gap)
+        local text_w: i32 = dw - 98
+        if text_w < 120 then text_w = 120 end
+        local chars_per_line: i32 = math.divide_signed_64(text_w as i64, 7) as i32
+        if chars_per_line < 16 then chars_per_line = 16 end
+        local body_lines: i32 = 0
+        if d.body_len > 0 then
+            body_lines = 1
+            local col_c: i32 = 0
+            local blen: u64 = d.body_len as u64
+            for i in 0 ..< blen do
+                local ch: u8 = d.body[i]
+                if ch == 10 then
+                    body_lines += 1
+                    col_c = 0
+                else
+                    col_c += 1
+                    if col_c >= chars_per_line then
+                        body_lines += 1
+                        col_c = 0
+                    end
+                end
+            end
+        end
+        local body_h: i32 = body_lines * 18
+        if body_h < 36 then body_h = 36 end
+        local content_h: i32 = 28 + body_h
+        if content_h < 48 then content_h = 48 end
+        local dh: i32 = content_h + 80
+        if dh < 152 then dh = 152 end
+        local max_dh: i32 = vh - 32
+        if max_dh < 152 then max_dh = 152 end
+        if dh > max_dh then dh = max_dh end
+
         local dx: i32 = (vw - dw) >> 1
         local dy: i32 = (vh - dh) >> 1
         if dx < 8 then dx = 8 end
@@ -1985,11 +2061,17 @@ region text
         end
         local n: *Node = node_ptr(tree, node_id)
         local clamped: i32 = val
-        if n.tag == Tag.Slider or n.tag == Tag.SpinButton or n.tag == Tag.ProgressBar then
+        if n.tag == Tag.Slider or n.tag == Tag.SpinButton then
             if clamped < n.min_val then
                 clamped = n.min_val
             end
             if clamped > n.max_val then
+                clamped = n.max_val
+            end
+        elseif n.tag == Tag.ProgressBar then
+            if clamped < 0 then
+                clamped = -1
+            elseif clamped > n.max_val then
                 clamped = n.max_val
             end
         end

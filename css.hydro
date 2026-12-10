@@ -47,6 +47,7 @@ const TOK_TOAST_TEXT: u8         = 38
 const TOK_SHADOW_SUBTLE: u8      = 39
 const TOK_SHADOW_ELEVATED: u8    = 40
 const TOK_ACCENT_ON_FILL: u8     = 41
+const TOK_ENTRY_INSET_SHADOW: u8 = 42
 
 struct CssParser
     src:      *const u8
@@ -209,6 +210,8 @@ region text
             if types.bytes_equal(ptr, len, "destructive-bg", 14) then return TOK_DESTRUCTIVE_BG end
             if types.bytes_equal(ptr, len, "destructive-text", 16) then return TOK_DESTRUCTIVE_TEXT end
             if types.bytes_equal(ptr, len, "destructive-border", 18) then return TOK_DESTRUCTIVE_BDR end
+        elseif b0 == 'e' then
+            if types.bytes_equal(ptr, len, "entry-inset-shadow", 18) then return TOK_ENTRY_INSET_SHADOW end
         elseif b0 == 'h' then
             if types.bytes_equal(ptr, len, "header-bg", 9) then return TOK_HEADER_BG end
             if types.bytes_equal(ptr, len, "header-bg-top", 13) then return TOK_HEADER_BG_TOP end
@@ -289,11 +292,11 @@ region text
             if dark then return 0xFF383838 end
             return 0xFFECECEC
         elseif tok_id == TOK_HEADER_BG_TOP then
-            if dark then return 0xFF3E3E3E end
-            return 0xFFF5F5F5
+            if dark then return 0xFF363636 end
+            return 0xFFF4F4F4
         elseif tok_id == TOK_HEADER_BG_BOTTOM then
-            if dark then return 0xFF323232 end
-            return 0xFFE5E5E5
+            if dark then return 0xFF333333 end
+            return 0xFFEFEFEF
         elseif tok_id == TOK_HEADER_BACKDROP then
             if dark then return 0xFF333333 end
             return 0xFFF4F4F4
@@ -366,6 +369,9 @@ region text
         elseif tok_id == TOK_SHADOW_ELEVATED then
             if dark then return 0x73000000 end
             return 0x3D000000
+        elseif tok_id == TOK_ENTRY_INSET_SHADOW then
+            if dark then return 0x59000000 end
+            return 0x14000000
         end
         return 0
     end

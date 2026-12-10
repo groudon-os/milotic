@@ -2147,9 +2147,9 @@ measure_node:
             end
             goto .L42
             .L30:
-            t0 = 40
+            t0 = 44
             r_s1 := t0
-            t0 = 22
+            t0 = 24
             r_s4 := t0
             t0 = 0
             mem64[stack + frame.l5] = t0
@@ -2616,7 +2616,7 @@ measure_node:
             .L55:
             t0 = mem64[stack + frame.l38]
             r_s1 := t0
-            t0 = 42
+            t0 = 44
             t1 = mem64[stack + frame.l6]
             t0 -= t1
             t0 = sext32(t0)
@@ -4167,7 +4167,7 @@ arrange_header_bar:
             end
             .L81:
             if t0 ~= 0 then
-            t0 = 22
+            t0 = 24
             mem64[stack + frame.l13] = t0
             t0 = mem64[stack + frame.l3]
             mem64[stack + frame.e0] = t0
@@ -4182,27 +4182,27 @@ arrange_header_bar:
             t0 = sext32(t0)
             mem64[stack + frame.l14] = t0
             t0 := r_s4
-            t0 += 144
+            t0 += 160
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l11]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 144
+            t0 += 160
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 144
+            t0 += 160
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 144
+            t0 += 160
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -4219,7 +4219,7 @@ arrange_header_bar:
             t0 = mem64[stack + frame.l9]
             if t0 ~= 0 then
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l12]
             t1 = mem64[stack + frame.l13]
@@ -4228,21 +4228,21 @@ arrange_header_bar:
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             t0 += 4
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l14]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l13]
@@ -4258,14 +4258,14 @@ arrange_header_bar:
             mem64[stack + frame.l12] = t0
             else
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             t0 += 8
             mem64[stack + frame.e0] = t0
             t0 = 0
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s4
-            t0 += 160
+            t0 += 176
             t0 += 12
             mem64[stack + frame.e0] = t0
             t0 = 0
@@ -9140,7 +9140,7 @@ scrollbar_thumb_rect:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             t0 = sext32(t0)
-            t0 -= 11
+            t0 -= 9
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
@@ -9379,7 +9379,7 @@ scrollbar_h_thumb_rect:
             t0 = mem64[stack + frame.e1]
             t0 += t1
             t0 = sext32(t0)
-            t0 -= 11
+            t0 -= 9
             t0 = sext32(t0)
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
@@ -9411,10 +9411,10 @@ compute:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, e0: u64), align 16
             r_s0 := a0
-            r_s2 := a1
-            r_s3 := a2
+            r_s3 := a1
+            r_s4 := a2
             mem64[stack + frame.l3] = a3
-            r_s4 := a4
+            r_s1 := a4
             t0 := r_s0
             t1 = 0
             if t0 == t1 then
@@ -9439,44 +9439,50 @@ compute:
             goto .ret
             end
             t0 = mem64[stack + frame.l3]
-            r_s1 := t0
-            t0 := r_s1
+            r_s2 := t0
+            t0 := r_s2
             t1 = 0
             if t0 == t1 then
             movi @t0, 65536
             t0:32 := t0:32
-            r_s1 := t0
+            r_s2 := t0
             end
             t0 := r_s0
             t0 += 100
             mem64[stack + frame.e0] = t0
-            t0 := r_s2
+            t0 := r_s3
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s0
             t0 += 104
             mem64[stack + frame.e0] = t0
-            t0 := r_s3
+            t0 := r_s4
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s0
             t0 += 96
             mem64[stack + frame.e0] = t0
-            t0 := r_s1
+            t0 := r_s2
             t1 = mem64[stack + frame.e0]
             mem32[t1] = t0
             t0 := r_s0
+            t0 += 136
+            mem64[stack + frame.e0] = t0
+            t0 := r_s1
+            t1 = mem64[stack + frame.e0]
+            mem64[t1] = t0
+            t0 := r_s0
             a0 := t0
-            t0 := r_s4
+            t0 := r_s1
             a1 := t0
             invoke run_measure_pass
             t0 := r_s0
             a0 := t0
-            t0 := r_s2
-            a1 := t0
             t0 := r_s3
-            a2 := t0
+            a1 := t0
             t0 := r_s4
+            a2 := t0
+            t0 := r_s1
             a3 := t0
             invoke run_arrange_pass
         .ret:

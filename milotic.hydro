@@ -724,6 +724,25 @@ region text
         return -1
     end
 
+    // Find overflowing ScrollView whose bottom 14pt horizontal scrollbar strip contains (x_pt, y_pt)
+    function find_scrollbar_h_hit(tree: *const types.Tree, x_pt: i32, y_pt: i32): i32
+        local cnt: u32 = tree.node_count
+        local i: i32 = (cnt as i32) - 1
+        while i >= 0 do
+            local n: *const types.Node = types.node_const(tree, i)
+            if n.tag ~= types.Tag.None and n.style.display ~= types.DISPLAY_NONE and (n.widget_flags & types.WFLAG_HIDDEN) == 0 then
+                local hr: types.Rect
+                if lay.scrollbar_h_thumb_rect(n, &hr) then
+                    if y_pt >= (n.box_pt.y + n.box_pt.h - 14) and y_pt < (n.box_pt.y + n.box_pt.h) and x_pt >= n.box_pt.x and x_pt < (n.box_pt.x + n.box_pt.w) then
+                        return i
+                    end
+                end
+            end
+            i -= 1
+        end
+        return -1
+    end
+
     function update_split_from_pointer(tree: *types.Tree, split_id: i32, x_pt: i32, y_pt: i32)
         if split_id < 0 or (split_id as u32) >= tree.node_count then
             return
@@ -778,6 +797,33 @@ region text
         if ns > max_scroll then ns = max_scroll end
         if ns ~= n.scroll_y then
             n.scroll_y = ns
+            tree.need_relayout = 1
+            tree.dirty_full = 1
+        end
+    end
+
+    function update_scrollbar_from_x(tree: *types.Tree, sv_id: i32, x_pt: i32)
+        if sv_id < 0 or (sv_id as u32) >= tree.node_count then
+            return
+        end
+        local n: *types.Node = types.node_ptr(tree, sv_id)
+        local hr: types.Rect
+        if not lay.scrollbar_h_thumb_rect(n, &hr) then
+            return
+        end
+        local max_scroll: i32 = n.content_w - n.box_pt.w
+        if max_scroll < 1 then max_scroll = 1 end
+        local track_travel: i32 = n.box_pt.w - hr.w - 8
+        if track_travel < 1 then track_travel = 1 end
+        local new_thumb_x: i32 = x_pt - tree.drag_offset
+        local rel: i32 = new_thumb_x - (n.box_pt.x + 4)
+        if rel < 0 then rel = 0 end
+        if rel > track_travel then rel = track_travel end
+        local ns: i32 = math.divide_signed_64((rel as i64) * (max_scroll as i64), track_travel as i64) as i32
+        if ns < 0 then ns = 0 end
+        if ns > max_scroll then ns = max_scroll end
+        if ns ~= n.scroll_x then
+            n.scroll_x = ns
             tree.need_relayout = 1
             tree.dirty_full = 1
         end
@@ -1013,8 +1059,8 @@ region text
 
     function update_slider_from_x(tree: *types.Tree, node_id: i32, x_pt: i32): u32
         local n: *types.Node = types.node_ptr(tree, node_id)
-        local track_x: i32 = n.box_pt.x + 7
-        local track_w: i32 = n.box_pt.w - 14
+        local track_x: i32 = n.box_pt.x + 8
+        local track_w: i32 = n.box_pt.w - 16
         if track_w < 1 then track_w = 1 end
         local rel: i32 = x_pt - track_x
         if rel < 0 then rel = 0 end
@@ -1376,6 +1422,10 @@ region text
             tree.active_cursor = types.CURSOR_DEFAULT
             update_scrollbar_from_y(tree, tree.drag_node_id, y_pt)
             return types.EVENT_NONE
+        elseif tree.drag_mode == types.DRAG_SCROLLBAR_H then
+            tree.active_cursor = types.CURSOR_DEFAULT
+            update_scrollbar_from_x(tree, tree.drag_node_id, x_pt)
+            return types.EVENT_NONE
         end
 
         // 4. Update HeaderBar CSD chrome hover & press-inside state
@@ -1423,7 +1473,28 @@ region text
             return types.EVENT_NONE
         end
 
-        // 6. Standard hover, cursor, and tooltip update
+        // 6. Standard hover, cursor, scrollbar hover, and tooltip update
+        local sb_hov_id: i32 = find_scrollbar_hit(tree, x_pt, y_pt)
+        local sb_hov_axis: u8 = 0
+        if sb_hov_id >= 0 then
+            sb_hov_axis = 1
+        else
+            sb_hov_id = find_scrollbar_h_hit(tree, x_pt, y_pt)
+            if sb_hov_id >= 0 then
+                sb_hov_axis = 2
+            end
+        end
+        if sb_hov_id ~= tree.hovered_scroll_id or sb_hov_axis ~= tree.hovered_scroll_axis then
+            if tree.hovered_scroll_id >= 0 and (tree.hovered_scroll_id as u32) < tree.node_count then
+                types.mark_dirty(tree, tree.hovered_scroll_id)
+            end
+            tree.hovered_scroll_id = sb_hov_id
+            tree.hovered_scroll_axis = sb_hov_axis
+            if sb_hov_id >= 0 then
+                types.mark_dirty(tree, sb_hov_id)
+            end
+        end
+
         local hit: i32 = hit_test(tree, x_pt, y_pt)
         tree.active_cursor = resolve_hover_cursor(tree, x_pt, y_pt, hit)
 
@@ -1437,6 +1508,31 @@ region text
         if target >= 0 and types.node_const(tree, target).tag == types.Tag.HeaderBar then
             target = -1
         end
+
+        local new_sub: i8 = -1
+        if target >= 0 then
+            local tnw: *const types.Node = types.node_const(tree, target)
+            if (tnw.state_flags & types.STATE_DISABLED) == 0 then
+                if tnw.tag == types.Tag.ModeButtons then
+                    local cnt: i32 = lay.mode_buttons_count(tree, target)
+                    if cnt > 0 and tnw.box_pt.w > 0 then
+                        local rel_x: i32 = x_pt - tnw.box_pt.x
+                        local idx: i32 = math.divide_signed_64((rel_x as i64) * (cnt as i64), tnw.box_pt.w as i64) as i32
+                        if idx < 0 then idx = 0 end
+                        if idx >= cnt then idx = cnt - 1 end
+                        new_sub = idx as i8
+                    end
+                elseif tnw.tag == types.Tag.SpinButton then
+                    local right_edge: i32 = tnw.box_pt.x + tnw.box_pt.w
+                    if x_pt >= right_edge - 24 then
+                        new_sub = 1
+                    elseif x_pt >= right_edge - 48 then
+                        new_sub = 0
+                    end
+                end
+            end
+        end
+
         if target ~= tree.hovered_id then
             if tree.hovered_id >= 0 and (tree.hovered_id as u32) < tree.node_count then
                 local old: *types.Node = types.node_ptr(tree, tree.hovered_id)
@@ -1444,12 +1540,18 @@ region text
                 types.mark_dirty(tree, tree.hovered_id)
             end
             tree.hovered_id = target
+            tree.hovered_sub_idx = new_sub
             if target >= 0 then
                 local nw: *types.Node = types.node_ptr(tree, target)
                 if (nw.state_flags & types.STATE_DISABLED) == 0 then
                     nw.state_flags |= types.STATE_HOVER
                     types.mark_dirty(tree, target)
                 end
+            end
+        elseif new_sub ~= tree.hovered_sub_idx then
+            tree.hovered_sub_idx = new_sub
+            if target >= 0 then
+                types.mark_dirty(tree, target)
             end
         end
         return types.EVENT_NONE
@@ -1643,7 +1745,7 @@ region text
                 return types.EVENT_NONE
             end
 
-            // 4. Interactive ScrollView overlay scrollbar thumb / track drag
+            // 4. Interactive ScrollView overlay scrollbar thumb / track drag (vertical & horizontal)
             local sb_hit: i32 = find_scrollbar_hit(tree, x_pt, y_pt)
             if sb_hit >= 0 then
                 local svn: *const types.Node = types.node_const(tree, sb_hit)
@@ -1659,6 +1761,31 @@ region text
                     end
                     tree.dirty_full = 1
                     return types.EVENT_NONE
+                end
+            end
+            local sb_h_hit: i32 = find_scrollbar_h_hit(tree, x_pt, y_pt)
+            if sb_h_hit >= 0 then
+                local svn: *const types.Node = types.node_const(tree, sb_h_hit)
+                local hr: types.Rect
+                if lay.scrollbar_h_thumb_rect(svn, &hr) then
+                    tree.drag_mode = types.DRAG_SCROLLBAR_H
+                    tree.drag_node_id = sb_h_hit
+                    if x_pt >= hr.x and x_pt < hr.x + hr.w then
+                        tree.drag_offset = x_pt - hr.x
+                    else
+                        tree.drag_offset = hr.w >> 1
+                        update_scrollbar_from_x(tree, sb_h_hit, x_pt)
+                    end
+                    tree.dirty_full = 1
+                    return types.EVENT_NONE
+                end
+            end
+
+            // Pointer clicks suppress keyboard :focus-visible ring (TextField/SearchField always show focus ring)
+            if tree.focus_visible ~= 0 then
+                tree.focus_visible = 0
+                if tree.focused_id >= 0 and (tree.focused_id as u32) < tree.node_count then
+                    types.mark_dirty(tree, tree.focused_id)
                 end
             end
 
@@ -1877,7 +2004,9 @@ region text
             if cur >= cnt then cur = 0 end
             if cur < 0 then cur = cnt - 1 end
             if is_focusable(tree, cur) then
+                tree.focus_visible = 1
                 set_focused_node(tree, cur)
+                types.mark_dirty(tree, cur)
                 return
             end
         end
